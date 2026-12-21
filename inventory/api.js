@@ -19,13 +19,16 @@
       if (i > 0) { try { p[s.slice(0, i)] = decodeURIComponent(s.slice(i + 1)); } catch (e) {} }
     });
     if (p.api && p.k) writeCfg({ u: p.api, k: p.k });
-    if (p.api || p.k) history.replaceState(null, '', location.pathname + location.search);
   }
 
   var cfg = readCfg();
+  if (cfg) {
+    var want = 'api=' + encodeURIComponent(cfg.u) + '&k=' + encodeURIComponent(cfg.k);
+    if (hash !== want) history.replaceState(null, '', location.pathname + location.search + '#' + want);
+  }
 
   function call(fn, args) {
-    if (!cfg) return Promise.reject(new Error('這台裝置還沒設定連線，請用管理者給的設定連結開啟一次'));
+    if (!cfg) return Promise.reject(new Error('網址不完整，請用管理者給的完整連結開啟'));
     return fetch(cfg.u, { method: 'POST', body: JSON.stringify({ k: cfg.k, fn: fn, a: args }) })
       .then(function (r) {
         if (!r.ok) throw new Error('連線失敗（' + r.status + '）');
@@ -61,8 +64,8 @@
     document.addEventListener('DOMContentLoaded', function () {
       var box = document.createElement('div');
       box.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;background:#f7f7f5;font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;color:#1f2328;text-align:center;';
-      box.innerHTML = '<div><p style="margin:0 0 12px;font-size:20px;font-weight:700;">這台裝置還沒設定連線</p>'
-        + '<p style="margin:0;font-size:15px;line-height:1.7;color:#6b7280;">請用管理者提供的設定連結開啟一次，之後就會記住，不用再設定。</p></div>';
+      box.innerHTML = '<div><p style="margin:0 0 12px;font-size:20px;font-weight:700;">網址不完整</p>'
+        + '<p style="margin:0;font-size:15px;line-height:1.7;color:#6b7280;">請用管理者提供的完整盤點連結開啟。</p></div>';
       document.body.appendChild(box);
     });
   }
