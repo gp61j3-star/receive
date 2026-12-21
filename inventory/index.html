@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <base target="_top" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <title>盤點</title>
+    <script src="api.js"></script>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;600;700&family=Noto+Serif+TC:wght@500;600;700&display=swap" rel="stylesheet" />
+
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              brand: {
+                DEFAULT: '#1B305C',
+                dark: '#111E3D',
+                light: '#F3F7FA',
+                border: '#E2E8F0'
+              }
+            },
+            fontFamily: {
+              sans: ['"Noto Sans TC"', 'system-ui', '-apple-system', 'sans-serif']
+            }
+          }
+        }
+      }
+    </script>
+
+    <style>
+      :root {
+        --brand: #1B305C;
+        --brand-dark: #111E3D;
+        --brand-light: #F3F7FA;
+        --brand-border: #E2E8F0;
+        --brand-accent: #1B305C;
+        --brand-warning: #BE123C;
+        --ink: #1E293B;
+        --muted: #475569;
+        --gray: #94A3B8;
+        --line: #E2E8F0;
+        --line-soft: #F1F5F9;
+        --success: #059669;
+        --warn: #B45309;
+        --scan-line: #10B981;
+        --ease: cubic-bezier(.4, 0, .2, 1);
+      }
+
+      body { font-family: "Noto Sans TC", system-ui, -apple-system, sans-serif; background-color: #F8FAFC; }
+      .serif { font-family: "Noto Serif TC", serif; }
+      .no-scrollbar::-webkit-scrollbar { display: none; }
+      .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+      .subtab.active, .subtab.active:hover { background: var(--brand); color: #fff !important; box-shadow: 0 1px 3px rgba(15,23,42,.12); }
+      .tab-panel { animation: fadeIn .35s var(--ease); }
+      @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+      .status-bar { display: none; padding: 12px 14px; border-radius: 12px; font-size: 13px; margin-top: 12px; font-weight: 600; border: 1px solid transparent; }
+      .status-success { background: #ECFDF5; color: var(--success); border-color: #A7F3D0; }
+      .status-info { background: var(--brand-light); color: var(--brand); border-color: var(--brand-border); }
+      .status-error { background: #FFF1F2; color: var(--brand-warning); border-color: #FECACA; }
+      .status-warn { background: #FFFBEB; color: var(--warn); border-color: #FDE68A; }
+
+      .table-container { overflow: auto; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+      .data-table { width: 100%; border-collapse: collapse; }
+      .data-table th { background: var(--line-soft); padding: 11px 14px; text-align: left; color: var(--brand); font-weight: 700; border-bottom: 1px solid var(--line); font-size: 12px; white-space: nowrap; position: sticky; top: 0; z-index: 2; }
+      .data-table td { padding: 11px 14px; border-bottom: 1px solid var(--line-soft); font-size: 13px; color: var(--muted); }
+      .data-table tr:last-child td { border-bottom: none; }
+      .data-table input, .data-table select { width: 100%; padding: 8px 10px; font-size: 13px; border: 1px solid #CBD5E1; border-radius: 8px; background: #fff; color: var(--ink); outline: none; }
+      .data-table input:focus, .data-table select:focus { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(27,48,92,.12); }
+
+      .text-right { text-align: right; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; letter-spacing: -0.02em; }
+
+      .pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 99px; font-size: 12px; font-weight: 700; border: 1px solid transparent; }
+      .pill-ok { background: #ECFDF5; color: var(--success); border-color: #A7F3D0; }
+      .pill-warn { background: #FFF1F2; color: var(--brand-warning); border-color: #FECACA; }
+
+      .btn { display: inline-flex; align-items: center; justify-content: center; font-weight: 700; border: none; border-radius: 10px; cursor: pointer; transition: all .2s var(--ease); }
+      .btn-danger { background: #fff; color: var(--brand-warning); border: 1px solid #FECACA; }
+      .btn-danger:hover { background: #FFF1F2; }
+
+      .quick-candidate-select { width: 100%; padding: 9px 10px; font-size: 13px; border: 1px solid var(--brand-border); border-radius: 8px; background: var(--brand-light); color: var(--brand); cursor: pointer; font-weight: 600; margin-top: 6px; }
+
+      .plan-select { width: 100%; padding: 12px 14px; font-size: 16px; font-weight: 700; color: var(--ink); background: #fff; border: 1px solid #CBD5E1; border-radius: 12px; outline: none; }
+      .plan-select:focus { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(27,48,92,.12); }
+      .plan-select.need { border-color: var(--brand-warning); background: #FFF1F2; }
+      .plan-empty { padding: 28px 12px; text-align: center; font-size: 13px; color: var(--gray); }
+      .plan-date { display: block; width: 100%; text-align: left; padding: 12px 14px; background: #fff; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; transition: all .15s var(--ease); }
+      .plan-date:hover { border-color: var(--brand); }
+      .plan-date.active { border-color: var(--brand); background: var(--brand-light); box-shadow: inset 3px 0 0 var(--brand); }
+      .plan-date .pd-day { font-size: 15px; font-weight: 800; color: var(--ink); }
+      .plan-date .pd-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+      .plan-qty { width: 110px !important; padding: 10px 12px !important; font-size: 18px !important; font-weight: 800; text-align: right; }
+      .plan-row-done td { background: #F8FFFB; }
+      .data-table input.plan-qty[data-f="pos"] { background: #EEF3FA; border: 1px dashed #7C93B8; color: #1B305C; }
+      .data-table input.plan-qty[data-f="pos"]::placeholder { color: #7C93B8; font-size: 14px; font-weight: 600; }
+      .data-table input.plan-qty[data-f="qty"] { background: #fff; border: 2px solid #94A3B8; }
+      .data-table input.plan-qty[data-f="qty"]::placeholder { color: #94A3B8; font-size: 14px; font-weight: 600; }
+      .plan-sub { font-size: 16px; font-weight: 700; color: var(--ink); }
+      .plan-spec { font-weight: 800; color: var(--brand); }
+      .plan-sku { margin-top: 2px; font-size: 13px; color: var(--muted); }
+      @media (min-width: 768px) {
+        .plan-sub { font-size: 18px; }
+        .plan-sku { font-size: 15px; }
+      }
+      @media (max-width: 767px) {
+        .plan-table th, .plan-table td { padding-left: 6px; padding-right: 6px; }
+        .plan-table th:first-child, .plan-table td:first-child { padding-left: 10px; }
+        .plan-table th:nth-child(2), .plan-table th:nth-child(3) { width: 70px !important; white-space: normal; }
+        .plan-table .plan-qty { width: 64px !important; padding: 8px 6px !important; font-size: 16px !important; }
+        .data-table input.plan-qty[data-f]::placeholder { font-size: 12px; }
+      }
+      .plan-th-sub { display: block; margin-top: 2px; font-size: 11px; font-weight: 500; color: var(--gray); }
+      .staff-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+      .staff-grid.need { padding: 6px; border: 1px solid #FECACA; background: #FFF1F2; border-radius: 12px; }
+      .staff-chip { display: inline-flex; flex-direction: column; align-items: center; min-width: 64px; padding: 6px 10px; border: 1px solid #CBD5E1; border-radius: 10px; background: #fff; cursor: pointer; line-height: 1.25; }
+      .staff-chip b { font-size: 15px; color: var(--ink); letter-spacing: .06em; }
+      .staff-chip span { font-size: 11px; color: var(--muted); }
+      .staff-chip.on { background: var(--brand); border-color: var(--brand); }
+      .staff-chip.on b, .staff-chip.on span { color: #fff; }
+      .staff-note { font-size: 12px; color: var(--gray); padding: 4px 0; }
+      .staff-note button { color: var(--brand); font-weight: 700; text-decoration: underline; }
+      .rep-focus-bar { display: none; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; padding: 10px 14px; border: 1px solid var(--brand-border); border-radius: 12px; background: var(--brand-light); font-size: 13px; font-weight: 700; color: var(--brand); }
+      .rep-focus-bar button { padding: 6px 12px; font-size: 12px; font-weight: 700; color: var(--brand); background: #fff; border: 1px solid var(--brand-border); border-radius: 8px; }
+      #report-container.focus { grid-template-columns: minmax(0, 1fr) !important; }
+      #report-container.focus .report-details-box > div { max-height: none; }
+      .rep-solo { padding: 4px 10px; font-size: 11px; font-weight: 700; color: var(--brand); background: #fff; border: 1px solid var(--brand-border); border-radius: 8px; }
+      .rep-solo:hover { background: var(--brand-light); }
+      .plan-steps { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; font-size: 13px; color: var(--muted); }
+      .plan-steps b { color: var(--ink); }
+      .plan-steps .chip-pos { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; border: 1px dashed #7C93B8; background: #EEF3FA; border-radius: 3px; }
+      .plan-steps .chip-qty { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; border: 2px solid #94A3B8; background: #fff; border-radius: 3px; }
+
+    </style>
+  </head>
+
+  <body class="p-3 md:p-6 min-h-screen text-slate-800 pb-24">
+    <div class="max-w-[1280px] mx-auto">
+
+      <div class="sticky top-2 z-40 bg-white/90 backdrop-blur-md border border-slate-200/80 rounded-2xl shadow-sm p-4 mb-6 flex flex-col gap-3 items-center">
+        <div class="text-center">
+          <h1 class="text-2xl font-black tracking-wider text-brand serif">盤點</h1>
+          <p class="text-[11px] text-slate-400 font-medium tracking-[0.2em] uppercase mt-0.5">Professional Inventory</p>
+        </div>
+        <div class="flex flex-wrap justify-center gap-1.5 p-1 bg-slate-100 rounded-xl w-full md:w-auto">
+          <button onclick="goTab('sec-store')"  data-tab="sec-store"  class="subtab active flex-1 md:flex-none px-4 py-2 text-xs font-bold rounded-lg transition-all text-slate-600 hover:text-brand">預排盤點</button>
+          <button onclick="goTab('sec-quick')"  data-tab="sec-quick"  class="subtab flex-1 md:flex-none px-4 py-2 text-xs font-bold rounded-lg transition-all text-slate-600 hover:text-brand">快速建立</button>
+          <button onclick="goTab('sec-report')" data-tab="sec-report" class="subtab flex-1 md:flex-none px-4 py-2 text-xs font-bold rounded-lg transition-all text-slate-600 hover:text-brand">報表總覽</button>
+          <a id="link-scan-view" href="scan.html" target="_top" class="flex-1 md:flex-none px-4 py-2 text-xs font-bold rounded-lg transition-all text-center bg-white border border-brand text-brand hover:bg-brand-light">批號盤點</a>
+        </div>      </div>
+
+      <main class="grid grid-cols-1 gap-6">
+
+        <section id="sec-store" class="tab-panel bg-white border border-slate-200 rounded-2xl shadow-sm p-4 md:p-6">
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="space-y-4">
+              <div class="flex flex-col gap-1.5">
+                <label class="text-xs font-bold text-slate-700">盤點地點</label>
+                <select id="plan-store" class="plan-select need"><option value="">請選擇地點</option></select>
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <label class="text-xs font-bold text-slate-700">盤點人員（可複選）</label>
+                <div id="plan-staff" class="staff-grid"></div>
+              </div>
+              <div>
+                <div class="text-xs font-bold text-slate-700 mb-1.5">盤點日期</div>
+                <div id="plan-dates" class="space-y-2"><div class="plan-empty">請先選擇盤點地點</div></div>
+              </div>
+            </div>
+            <div class="lg:col-span-2 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 id="plan-title" class="text-base font-bold text-brand">預排品項</h2>
+                <div id="plan-summary" class="flex gap-2"></div>
+              </div>
+              <div class="plan-steps">
+                <span><span class="chip-pos"></span><b>① POS 庫存</b>：盤點當下先到 POS 後台查詢帳面庫存</span>
+                <span><span class="chip-qty"></span><b>② 實點數量</b>：再到現場實際清點</span>
+              </div>
+              <div id="status-plan" class="status-bar"></div>
+              <div class="table-container max-h-[65vh]">
+                <table class="data-table plan-table">
+                  <thead>
+                    <tr>
+                      <th>商品</th>
+                      <th class="text-right" style="width:140px;">① POS 庫存<span class="plan-th-sub">先查後台</span></th>
+                      <th class="text-right" style="width:140px;">② 實點數量<span class="plan-th-sub">現場實點</span></th>
+                      <th style="width:96px;">狀態</th>
+                    </tr>
+                  </thead>
+                  <tbody id="plan-tbody">
+                    <tr><td colspan="4" class="plan-empty">選擇日期後列出要盤的品項</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-8 border-t border-slate-100 pt-6">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
+              <h2 class="text-base font-bold text-brand">歷史盤點紀錄搜尋</h2>
+              <div class="flex w-full md:w-auto gap-2">
+                <input id="search-keyword" type="text" placeholder="關鍵字 SKU / 品名 / 備註…" oninput="handleInstantHistory(this.value)" class="w-full md:w-64 bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-brand focus:border-brand outline-none">
+                <button id="btn-search-history" type="button" class="px-4 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-lg transition-all whitespace-nowrap">搜尋</button>
+              </div>
+            </div>
+            <div class="table-container max-h-[60vh]">
+              <table class="data-table min-w-[1180px]">
+                <thead>
+                  <tr>
+                    <th style="width:140px;">時間</th>
+                    <th style="width:80px;">地點</th>
+                    <th>商品資訊</th>
+                    <th class="text-right" style="width:80px;">POS</th>
+                    <th class="text-right" style="width:80px;">實點</th>
+                    <th class="text-right" style="width:80px;">差異</th>
+                    <th style="width:160px;">備註</th>
+                    <th style="width:180px;">校正紀錄</th>
+                  </tr>
+                </thead>
+                <tbody id="history-tbody">
+                  <tr><td colspan="8" style="text-align:center; padding:36px; color:var(--gray);">請輸入或點選地點搜尋歷史紀錄</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section id="sec-quick" class="tab-panel bg-white border border-slate-200 rounded-2xl shadow-sm p-4 md:p-6 hidden">
+          <h2 class="text-base font-bold text-brand border-b border-slate-100 pb-3 mb-5">快速盤點</h2>
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+            <div class="lg:col-span-1 space-y-4">
+              <div class="flex flex-col gap-1.5">
+                <label class="text-xs font-bold text-slate-700">目前盤點地點代碼</label>
+                <div class="flex gap-2">
+                  <input id="quick-store-code" type="text" value="" placeholder="請按「切換地點」" readonly class="flex-[2] bg-slate-100 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-600 font-bold outline-none">
+                  <button id="btn-switch-store-quick" type="button" class="flex-1 px-4 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-lg transition-all">切換地點</button>
+                </div>
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <label class="text-xs font-bold text-slate-700">盤點人員（可複選）</label>
+                <div id="quick-staff" class="staff-grid"></div>
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <label class="text-xs font-bold text-slate-700">貼入品項清單（每行一筆）</label>
+                <textarea id="quick-lines" rows="8" placeholder="每行一筆，Barcode / SKU / 品名 規格" class="w-full bg-white border border-slate-300 rounded-lg p-3 text-sm mono focus:ring-2 focus:ring-brand focus:border-brand outline-none"></textarea>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <button id="btn-quick-parse" type="button" class="px-4 py-2.5 bg-brand hover:bg-brand-dark text-white text-xs font-bold rounded-xl transition-all shadow-sm">批次解析預覽</button>
+                <button id="btn-quick-clear-list" type="button" class="px-4 py-2.5 bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold rounded-xl transition-all">清空清單</button>
+              </div>
+              <div id="status-quick" class="status-bar"></div>
+            </div>
+
+            <div class="lg:col-span-2 space-y-4">
+              <div class="flex flex-wrap gap-2 items-center justify-between">
+                <div class="flex gap-2">
+                  <button id="btn-quick-add-row" type="button" class="px-3.5 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-lg transition-all">＋ 手動增行</button>
+                  <button id="btn-quick-pos-to-real" type="button" class="px-3.5 py-1.5 bg-brand-light border border-brand-border text-brand hover:bg-white text-xs font-bold rounded-lg transition-all">POS → 實際</button>
+                </div>
+                <button id="btn-quick-clear-preview" type="button" class="px-3.5 py-1.5 bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold rounded-lg transition-all">清空預覽表</button>
+              </div>
+              <div class="table-container max-h-[55vh]">
+                <table class="data-table min-w-[950px]">
+                  <thead>
+                    <tr>
+                      <th style="width:48px;" class="text-center">序</th>
+                      <th style="width:300px;">商品代號 (SKU) / 候選</th>
+                      <th style="width:110px;">規格</th>
+                      <th style="width:100px;">POS</th>
+                      <th style="width:100px;">實點</th>
+                      <th>備註</th>
+                      <th style="width:72px;" class="text-center">操作</th>
+                    </tr>
+                  </thead>
+                  <tbody id="quick-tbody">
+                    <tr><td colspan="7" style="text-align:center; padding:36px; color:var(--gray);">請於左側輸入並點擊「批次解析預覽」</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <button id="btn-quick-submit" type="button" class="w-full py-3 bg-brand hover:bg-brand-dark text-white rounded-xl text-sm font-bold transition-all shadow-md shadow-brand/10">整批寫入盤點單</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="sec-report" class="tab-panel bg-white border border-slate-200 rounded-2xl shadow-sm p-4 md:p-6 hidden">
+          <h2 class="text-base font-bold text-brand border-b border-slate-100 pb-3 mb-5">盤點報表查詢與總覽</h2>
+
+          <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 mb-6 grid grid-cols-1 md:grid-cols-4 gap-4 text-xs">
+            <div class="flex flex-col gap-1.5">
+              <label class="font-bold text-slate-600">門市</label>
+              <select id="report-store" class="bg-white border border-slate-300 rounded-lg px-3 py-2 focus:ring-1 focus:ring-brand outline-none text-slate-700 font-semibold"></select>
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <label class="font-bold text-slate-600">開始日期</label>
+              <input id="report-start" type="date" class="bg-white border border-slate-300 rounded-lg px-3 py-2 focus:ring-1 focus:ring-brand outline-none text-slate-700 font-semibold">
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <label class="font-bold text-slate-600">結束日期</label>
+              <input id="report-end" type="date" class="bg-white border border-slate-300 rounded-lg px-3 py-2 focus:ring-1 focus:ring-brand outline-none text-slate-700 font-semibold">
+            </div>
+            <div class="flex items-end gap-2">
+              <button id="btn-report-refresh" type="button" class="flex-[2] py-2 bg-brand hover:bg-brand-dark text-white text-xs font-bold rounded-lg transition-all shadow-sm">執行讀取</button>
+              <button id="btn-report-csv" type="button" class="flex-1 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-lg transition-all">下載 CSV</button>
+            </div>
+          </div>
+
+          <div id="status-report" class="status-bar mb-2"></div>
+          <div id="rep-focus-bar" class="rep-focus-bar"><span id="rep-focus-name"></span><button type="button" id="rep-focus-back">← 回到全部門市</button></div>
+          <div id="report-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </section>
+
+      </main>
+    </div>
+
+    <div class="fixed right-4 bottom-6 flex flex-col gap-3 z-50">
+      <button onclick="window.scrollTo({top:0,behavior:'smooth'})" class="w-11 h-11 bg-white/95 backdrop-blur-md border border-slate-200 text-slate-600 rounded-full flex items-center justify-center hover:bg-slate-100 hover:text-brand shadow-lg transition-all" title="回頂端">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 15l7-7 7 7"></path></svg>
+      </button>
+      <button onclick="window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'})" class="w-11 h-11 bg-white/95 backdrop-blur-md border border-slate-200 text-slate-600 rounded-full flex items-center justify-center hover:bg-slate-100 hover:text-brand shadow-lg transition-all" title="到底端">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 9l-7 7-7-7"></path></svg>
+      </button>
+    </div>
+
+    <script>
+      let quickItems = [];
+      let searchTimeout = null;
+      const STORES = ['F201', 'F202', 'F203', 'F204', 'F205', 'F207', 'F301'];
+      let planDate = '';
+      let planItems = [];
+      let planDates = [];
+
+      const $ = (id) => document.getElementById(id);
+
+      function setActiveTab(tabId){
+        document.querySelectorAll('.subtab').forEach(b => b.classList.toggle('active', b.getAttribute('data-tab') === tabId));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('hidden', p.id !== tabId));
+      }
+      function goTab(tabId){
+        setActiveTab(tabId);
+        const t = $(tabId); if (t) t.scrollIntoView({ behavior:'smooth', block:'start' });
+      }
+
+      function detectInputType(raw) {
+        var val = (raw || "").trim();
+        if (!val) return null;
+        if (/^\d{8,14}$/.test(val)) return { mode: "BARCODE", payload: val, hint: "解析條碼中..." };
+        if (/[A-Za-z]/.test(val) && !/\s/.test(val) && /^[A-Za-z0-9\-_.]+$/.test(val)) return { mode: "SKU", payload: val, hint: "解析代號中..." };
+
+        var specRegex = /\s+(\d+(?:\.\d+)?)\s*(g|mg|kg|ml|l|oz|lb|cc|mm|cm|m)\b/i;
+        var specRegexNoSpace = /([一-鿿㐀-䶿])(\d+(?:\.\d+)?)\s*(g|mg|kg|ml|l|oz|lb|cc|mm|cm|m)\b/i;
+
+        var match = val.match(specRegex);
+        if (match) {
+          var spec = match[1] + match[2].toLowerCase();
+          var name = val.replace(specRegex, "").trim();
+          return { mode: "NAME_SPEC", payload: "NAME:" + name + ";SPEC:" + spec + ";MATCH:name;DB:both;FUZZY:1", hint: "搜尋中⋯ " + name + " / " + spec };
+        }
+        var matchNS = val.match(specRegexNoSpace);
+        if (matchNS) {
+          var spec2 = matchNS[2] + matchNS[3].toLowerCase();
+          var name2 = val.replace(specRegexNoSpace, matchNS[1]).trim();
+          return { mode: "NAME_SPEC", payload: "NAME:" + name2 + ";SPEC:" + spec2 + ";MATCH:name;DB:both;FUZZY:1", hint: "搜尋中⋯ " + name2 + " / " + spec2 };
+        }
+        return { mode: "NAME", payload: "NAME:" + val + ";FUZZY:1", hint: "模糊比對中..." };
+      }
+
+      window.handleInstantHistory = function(val) {
+        if (searchTimeout) clearTimeout(searchTimeout);
+        searchTimeout = setTimeout(() => { if (val.trim().length >= 1) $('btn-search-history').click(); }, 500);
+      }
+
+      const escHtml = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const WEEKDAY = ['日', '一', '二', '三', '四', '五', '六'];
+      function planDayLabel(key) {
+        const m = String(key).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (!m) return key;
+        const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+        return m[1] + '/' + m[2] + '/' + m[3] + '（' + WEEKDAY[d.getDay()] + '）';
+      }
+      function todayKey() {
+        const d = new Date();
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      }
+      function planStatus(msg, cls) {
+        const b = $('status-plan');
+        if (!msg) { b.style.display = 'none'; return; }
+        b.style.display = 'block'; b.className = 'status-bar status-' + cls; b.textContent = msg;
+      }
+      function planTags(pending, done) {
+        return (pending ? '<span class="pill pill-warn">待盤 ' + pending + ' 樣</span>' : '') +
+               (done ? '<span class="pill pill-ok">已完成 ' + done + ' 樣</span>' : '');
+      }
+      function renderPlanDates() {
+        const box = $('plan-dates');
+        if (!planDates.length) { box.innerHTML = '<div class="plan-empty">這個地點目前沒有預排盤點</div>'; return; }
+        box.innerHTML = planDates.map(d =>
+          '<button type="button" class="plan-date' + (d.date === planDate ? ' active' : '') + '" data-date="' + escHtml(d.date) + '">' +
+          '<div class="pd-day">' + escHtml(planDayLabel(d.date)) + '</div>' +
+          '<div class="pd-tags">' + planTags(d.pending, d.done) + '</div></button>').join('');
+      }
+      function renderPlanSummary() {
+        const d = planDates.find(x => x.date === planDate);
+        $('plan-summary').innerHTML = d ? planTags(d.pending, d.done) : '';
+        $('plan-title').textContent = planDate ? planDayLabel(planDate) + ' 預排品項' : '預排品項';
+      }
+      function renderPlanItems() {
+        const tbody = $('plan-tbody');
+        renderPlanSummary();
+        if (!planDate) { tbody.innerHTML = '<tr><td colspan="4" class="plan-empty">選擇日期後列出要盤的品項</td></tr>'; return; }
+        if (!planItems.length) { tbody.innerHTML = '<tr><td colspan="4" class="plan-empty">這一天沒有品項</td></tr>'; return; }
+        const cell = (it, i, f) => '<td class="text-right"><input class="plan-qty" type="text" inputmode="numeric" autocomplete="off" data-i="' + i + '" data-f="' + f + '" value="' + escHtml(it[f]) + '" placeholder="' + (f === 'pos' ? '查後台' : '現場點') + '" aria-label="' + (f === 'pos' ? 'POS 庫存' : '實點數量') + '"></td>';
+        tbody.innerHTML = planItems.map((it, i) => {
+          const done = planItemDone(it);
+          return '<tr class="' + (done ? 'plan-row-done' : '') + '" data-i="' + i + '">' +
+            '<td><div class="plan-sub">' + escHtml(it.name || '') + (planSpecExtra(it) ? ' <span class="plan-spec">' + escHtml(it.spec) + '</span>' : '') + '</div><div class="plan-sku mono">' + escHtml(it.sku) + '</div></td>' +
+            cell(it, i, 'pos') + cell(it, i, 'qty') +
+            '<td class="plan-state">' + planStateHtml(it) + '</td></tr>';
+        }).join('');
+      }
+      function planSpecExtra(it) {
+        const norm = v => String(v || '').replace(/\s+/g, '').toLowerCase();
+        const sp = norm(it.spec);
+        return !!sp && norm(it.name).indexOf(sp) < 0;
+      }
+      function planItemDone(it) { return it.pos !== '' && it.qty !== ''; }
+      function planStateHtml(it) { return planItemDone(it) ? '<span class="pill pill-ok">已完成</span>' : '<span class="pill pill-warn">待盤</span>'; }
+      function loadPlanDates(keepDate) {
+        const store = $('plan-store').value;
+        $('plan-store').classList.toggle('need', !store);
+        planStatus('');
+        if (!keepDate) { planDate = ''; planItems = []; renderPlanItems(); }
+        if (!store) { planDates = []; $('plan-dates').innerHTML = '<div class="plan-empty">請先選擇盤點地點</div>'; return; }
+        if (!keepDate) $('plan-dates').innerHTML = '<div class="plan-empty">讀取中…</div>';
+        google.script.run
+          .withSuccessHandler(res => {
+            if (store !== $('plan-store').value) return;
+            if (!res || !res.ok) { planStatus((res && res.msg) || '讀取預排日期失敗', 'error'); return; }
+            planDates = res.dates || [];
+            if (!keepDate && !planDate) {
+              const today = planDates.find(d => d.date === todayKey());
+              if (today) { selectPlanDate(today.date); return; }
+            }
+            renderPlanDates(); renderPlanSummary();
+          })
+          .withFailureHandler(err => planStatus('讀取預排日期失敗：' + (err && err.message ? err.message : err), 'error'))
+          .webPlanDates(store);
+      }
+      function selectPlanDate(date) {
+        const store = $('plan-store').value;
+        if (!store) return;
+        planDate = date; planItems = [];
+        renderPlanDates();
+        $('plan-tbody').innerHTML = '<tr><td colspan="4" class="plan-empty">讀取中…</td></tr>';
+        renderPlanSummary();
+        google.script.run
+          .withSuccessHandler(res => {
+            if (store !== $('plan-store').value || date !== planDate) return;
+            if (!res || !res.ok) { planStatus((res && res.msg) || '讀取品項失敗', 'error'); return; }
+            planItems = res.items || [];
+            renderPlanItems();
+            const first = document.querySelector('#plan-tbody .plan-qty[value=""]') || document.querySelector('#plan-tbody .plan-qty');
+            if (first) first.focus();
+          })
+          .withFailureHandler(err => planStatus('讀取品項失敗：' + (err && err.message ? err.message : err), 'error'))
+          .webPlanItems(store, date);
+      }
+      function setPlanRowState(i, html) {
+        const td = document.querySelector('#plan-tbody tr[data-i="' + i + '"] .plan-state');
+        if (td) td.innerHTML = html;
+      }
+      const staffLists = {}, staffLoading = {}, staffErr = {};
+      function staffPickedCodes(store) { try { const v = JSON.parse(localStorage.getItem('inv_staff_' + store) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+      function staffSetCodes(store, codes) { try { localStorage.setItem('inv_staff_' + store, JSON.stringify(codes)); } catch (e) {} }
+      function pickedStaff(store) {
+        const list = staffLists[store] || [];
+        return staffPickedCodes(store).filter(c => list.some(p => p.code === c));
+      }
+      function loadStaff(store) {
+        if (!store || staffLoading[store]) return;
+        staffLoading[store] = true; delete staffErr[store];
+        google.script.run
+          .withSuccessHandler(res => {
+            staffLoading[store] = false;
+            if (!res || !res.ok) staffErr[store] = (res && res.msg) || '讀不到人員名單';
+            else staffLists[store] = res.staff || [];
+            refreshStaff();
+          })
+          .withFailureHandler(err => { staffLoading[store] = false; staffErr[store] = '讀不到人員名單：' + (err && err.message ? err.message : err); refreshStaff(); })
+          .webStaffList(store);
+      }
+      function renderStaff(boxId, store) {
+        const box = $(boxId);
+        box.classList.remove('need');
+        if (!store) { box.innerHTML = '<div class="staff-note">請先選擇盤點地點</div>'; return; }
+        if (staffErr[store]) { box.innerHTML = '<div class="staff-note">' + escHtml(staffErr[store]) + '　<button type="button" data-retry="1">重試</button></div>'; return; }
+        const list = staffLists[store];
+        if (!list) { box.innerHTML = '<div class="staff-note">讀取人員中…</div>'; loadStaff(store); return; }
+        if (!list.length) { box.innerHTML = '<div class="staff-note">本店沒有人員</div>'; return; }
+        const codes = staffPickedCodes(store);
+        box.innerHTML = list.map(p => '<button type="button" class="staff-chip' + (codes.indexOf(p.code) >= 0 ? ' on' : '') + '" data-code="' + escHtml(p.code) + '"><b>' + escHtml(p.code) + '</b></button>').join('');
+        box.classList.toggle('need', !pickedStaff(store).length);
+      }
+      function refreshStaff() { renderStaff('plan-staff', $('plan-store').value); renderStaff('quick-staff', $('quick-store-code').value); }
+      function onStaffClick(e, storeOf) {
+        const store = storeOf();
+        if (e.target.closest('[data-retry]')) { loadStaff(store); refreshStaff(); return; }
+        const b = e.target.closest('button[data-code]'); if (!b || !store) return;
+        const c = b.getAttribute('data-code'), codes = staffPickedCodes(store), i = codes.indexOf(c);
+        if (i >= 0) codes.splice(i, 1); else codes.push(c);
+        staffSetCodes(store, codes); refreshStaff();
+        if (store === $('plan-store').value && pickedStaff(store).length && /盤點人員/.test($('status-plan').textContent)) planStatus('');
+      }
+
+      function savePlanQty(input) {
+        const i = Number(input.getAttribute('data-i')), it = planItems[i];
+        const f = input.getAttribute('data-f') === 'pos' ? 'pos' : 'qty', sk = 'saving_' + f;
+        if (!it) return;
+        const v = input.value.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).trim();
+        input.value = v;
+        if (v !== '' && !/^\d+$/.test(v)) { planStatus('數量只能填整數', 'error'); input.value = it[f]; return; }
+        if (v === String(it[f]) || it[sk] === v) return;
+        const store = $('plan-store').value, date = planDate, staff = pickedStaff(store);
+        if (!staff.length) { planStatus('請先選擇盤點人員（可複選），再填數量', 'error'); input.value = it[f]; return; }
+        it[sk] = v;
+        setPlanRowState(i, '<span class="pill" style="color:var(--muted);border-color:var(--line);">儲存中</span>');
+        google.script.run
+          .withSuccessHandler(res => {
+            it[sk] = undefined;
+            if (!res || !res.ok) {
+              planStatus((res && res.msg) || '儲存失敗', 'error');
+              input.value = it[f];
+              setPlanRowState(i, planStateHtml(it));
+              return;
+            }
+            it[f] = v;
+            planStatus('');
+            const tr = document.querySelector('#plan-tbody tr[data-i="' + i + '"]');
+            if (tr) tr.classList.toggle('plan-row-done', planItemDone(it));
+            setPlanRowState(i, planStateHtml(it));
+            const d = planDates.find(x => x.date === date);
+            if (d) { d.pending = res.pending; d.done = res.done; }
+            if (date === planDate) { renderPlanDates(); renderPlanSummary(); }
+          })
+          .withFailureHandler(err => {
+            it[sk] = undefined;
+            planStatus('儲存失敗：' + (err && err.message ? err.message : err), 'error');
+            input.value = it[f];
+            setPlanRowState(i, planStateHtml(it));
+          })
+          .webPlanSave({ store: store, date: date, row: it.row, sku: it.sku, field: f, qty: v, staff: staff });
+      }
+
+      function initApp() {
+        setActiveTab('sec-store');
+
+        $('btn-switch-store-quick').onclick = () => { const c = $('quick-store-code'); c.value = STORES[(STORES.indexOf(c.value) + 1) % STORES.length]; refreshStaff(); };
+
+        $('plan-store').innerHTML = '<option value="">請選擇地點</option>' + STORES.map(s => '<option value="' + s + '">' + s + '</option>').join('');
+        $('plan-store').onchange = () => { refreshStaff(); loadPlanDates(false); };
+        $('plan-staff').onclick = e => onStaffClick(e, () => $('plan-store').value);
+        $('quick-staff').onclick = e => onStaffClick(e, () => $('quick-store-code').value);
+        refreshStaff();
+        $('plan-dates').onclick = e => { const b = e.target.closest('button[data-date]'); if (b) selectPlanDate(b.getAttribute('data-date')); };
+        $('plan-tbody').addEventListener('change', e => { if (e.target.classList.contains('plan-qty')) savePlanQty(e.target); });
+        $('plan-tbody').addEventListener('keydown', e => {
+          if (e.key !== 'Enter' || !e.target.classList.contains('plan-qty')) return;
+          e.preventDefault();
+          const all = Array.from(document.querySelectorAll('#plan-tbody .plan-qty'));
+          const next = all[all.indexOf(e.target) + 1];
+          savePlanQty(e.target);
+          e.target.blur();
+          if (next) next.focus();
+        });
+
+        $('btn-search-history').onclick = () => {
+          const kw = $('plan-store').value + " " + $('search-keyword').value;
+          const btn = $('btn-search-history'); btn.textContent = "搜尋中..."; btn.disabled = true;
+          google.script.run.withSuccessHandler(res => {
+            btn.textContent = "搜尋"; btn.disabled = false;
+            const tbody = $('history-tbody'); tbody.innerHTML = "";
+            if (res.ok && res.rows?.length) {
+              res.rows.forEach(r => {
+                const corr = String(r[11] || '').trim();
+                const corrCell = corr
+                  ? `<span style="background:#FEF3C7; color:#92400E; font-weight:700; padding:3px 9px; border-radius:6px; display:inline-block; white-space:normal; word-break:break-all;">${corr}</span>`
+                  : '<span style="color:var(--gray);">—</span>';
+                let tr = document.createElement('tr');
+                tr.innerHTML = `<td>${r[0]}</td><td>${r[1]}</td><td><div class="mono">${r[2]}</div><small style="color:var(--gray);">${r[4]}</small></td><td class="text-right">${r[7]}</td><td class="text-right">${r[8]}</td><td class="text-right">${r[9]}</td><td>${r[10]}</td><td>${corrCell}</td>`;
+                tbody.appendChild(tr);
+              });
+            }
+            else { tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:36px; color:var(--gray);">無結果</td></tr>'; }
+          }).webStoreHistorySearch(kw);
+        };
+
+        $('btn-quick-clear-list').onclick = () => { $('quick-lines').value = ""; };
+        $('btn-quick-parse').onclick = () => {
+          const lines = $('quick-lines').value.split('\n').filter(l => l.trim() !== ""); if (!lines.length) return;
+          const btn = $('btn-quick-parse'); btn.textContent = "解析中..."; btn.disabled = true;
+          $('status-quick').style.display = "block"; $('status-quick').className = "status-bar status-info"; $('status-quick').textContent = "批次解析中...";
+          const processed = lines.map(line => { const d = detectInputType(line.trim()); return d ? d.payload : line.trim(); });
+          google.script.run.withSuccessHandler(res => {
+            btn.textContent = "批次解析預覽"; btn.disabled = false;
+            if (res.ok) { quickItems = res.items.map(it => { let item = { ...it, pos: "", real: "", remark: "" }; if (it.candidates?.length) { item.sku = it.candidates[0].sku; item.name = it.candidates[0].name; item.spec = it.candidates[0].spec; } return item; }); renderQuickPreview(); $('status-quick').className = "status-bar status-success"; $('status-quick').textContent = "完成 " + quickItems.length + " 筆"; }
+          }).webQuickParse(processed);
+        };
+        $('btn-quick-add-row').onclick = () => { quickItems.unshift({ sku: "", name: "", pos: "", real: "", remark: "", spec: "", needPick: false, candidates: [] }); renderQuickPreview(); };
+        $('btn-quick-pos-to-real').onclick = () => { quickItems.forEach((it, idx) => { if (it.pos) quickItems[idx].real = it.pos; }); renderQuickPreview(); };
+        $('btn-quick-clear-preview').onclick = () => { quickItems = []; renderQuickPreview(); $('status-quick').style.display = "none"; };
+        $('btn-quick-submit').onclick = () => {
+          if (!$('quick-store-code').value) { const b0 = $('status-quick'); b0.style.display = "block"; b0.className = "status-bar status-error"; b0.textContent = "請先按「切換地點」選擇盤點地點，才能寫入"; return; }
+          const quickStaff = pickedStaff($('quick-store-code').value);
+          if (!quickStaff.length) { const b0 = $('status-quick'); b0.style.display = "block"; b0.className = "status-bar status-error"; b0.textContent = "請先選擇盤點人員（可複選），才能寫入"; return; }
+          const btn = $('btn-quick-submit'); btn.textContent = "寫入中..."; btn.disabled = true;
+          const bar = $('status-quick'); bar.style.display = "block"; bar.className = "status-bar status-info"; bar.textContent = "批次資料寫入中...";
+          google.script.run.withSuccessHandler(res => {
+            btn.textContent = "整批寫入盤點單"; btn.disabled = false;
+            if (res.ok) { bar.className = "status-bar status-success"; bar.textContent = "整批寫入成功！"; quickItems = []; renderQuickPreview(); setTimeout(() => { bar.style.display = "none"; }, 2000); }
+            else { bar.className = "status-bar status-error"; bar.textContent = res.msg || "寫入失敗"; }
+          }).webQuickBatchAppendResolved({ storeCode: $('quick-store-code').value, items: quickItems, staff: quickStaff });
+        };
+
+        const today = todayKey(); $('report-start').value = today; $('report-end').value = today;
+        $('btn-report-refresh').onclick = () => {
+          const btn = $('btn-report-refresh'); btn.textContent = "讀取中..."; btn.disabled = true;
+          const bar = $('status-report'); bar.style.display = "block"; bar.className = "status-bar status-info"; bar.textContent = "正在讀取報表...";
+          google.script.run.withSuccessHandler(res => {
+            btn.textContent = "執行讀取"; btn.disabled = false;
+            if (res && res.ok) { renderReport(res.stores, { startDate: $('report-start').value, endDate: $('report-end').value }); bar.style.display = "none"; }
+            else { bar.className = "status-bar status-error"; bar.textContent = (res && (res.msg || res.message)) || "讀取報表失敗"; }
+          }).withFailureHandler(err => {
+            btn.textContent = "執行讀取"; btn.disabled = false;
+            bar.className = "status-bar status-error"; bar.textContent = "讀取報表失敗：" + (err && err.message ? err.message : err);
+          }).webReportOverview({ startDate: $('report-start').value, endDate: $('report-end').value, includeZero: true });
+        };
+
+        $('rep-focus-back').onclick = () => focusReportStore('');
+        $('report-store').innerHTML = '<option value="">全部門市</option>' + STORES.filter(s => s !== 'F301').map(s => '<option value="' + s + '">' + s + '</option>').join('');
+        $('report-store').onchange = () => focusReportStore($('report-store').value);
+
+        $('btn-report-csv').onclick = () => {
+          const btn = $('btn-report-csv'), bar = $('status-report'), store = $('report-store').value;
+          const start = $('report-start').value, end = $('report-end').value;
+          btn.disabled = true; btn.textContent = "匯出中...";
+          bar.style.display = "block"; bar.className = "status-bar status-info"; bar.textContent = "正在匯出 " + (store || '全部門市') + " 資料...";
+          google.script.run.withSuccessHandler(res => {
+            btn.disabled = false; btn.textContent = "下載 CSV";
+            if (res && res.ok && res.csv) {
+              const blob = new Blob(["﻿", res.csv], { type: 'text/csv;charset=utf-8;' });
+              const l = document.createElement("a");
+              l.href = URL.createObjectURL(blob);
+              l.setAttribute("download", `盤點報表_${store || '全部門市'}_${start}${end && end !== start ? '_' + end : ''}.csv`);
+              document.body.appendChild(l);
+              l.click();
+              document.body.removeChild(l);
+              bar.className = "status-bar status-success"; bar.textContent = "已下載 " + (store || '全部門市') + "，共 " + res.total + " 筆";
+            } else {
+              bar.className = "status-bar status-warn"; bar.textContent = (res && (res.message || res.msg)) || "這段期間沒有盤點資料";
+            }
+          }).withFailureHandler(err => {
+            btn.disabled = false; btn.textContent = "下載 CSV";
+            bar.className = "status-bar status-error"; bar.textContent = "匯出失敗：" + (err && err.message ? err.message : err);
+          }).webReportExportCsv({ startDate: start, endDate: end, storeCode: store });
+        };
+
+        $('search-keyword').onkeydown = e => { if (e.key === 'Enter') $('btn-search-history').click(); };
+      }
+
+      window.handleQuickInput = function(idx, val) {
+        if (searchTimeout) clearTimeout(searchTimeout);
+        quickItems[idx].name = val;
+        searchTimeout = setTimeout(() => {
+          const detected = detectInputType(val); if (!detected) return;
+          google.script.run.withSuccessHandler(res => {
+            if (res.ok) {
+              let data = { ...quickItems[idx], sku: res.sku, name: res.name, spec: res.spec, needPick: res.needPick, candidates: res.candidates };
+              if (res.candidates?.length) { data.sku = res.candidates[0].sku; data.name = res.candidates[0].name; data.spec = res.candidates[0].spec; }
+              quickItems[idx] = data;
+              const fid = document.activeElement.id, pos = document.activeElement.selectionStart;
+              renderQuickPreview();
+              const el = $(fid); if (el) { el.focus(); el.setSelectionRange(pos, pos); }
+            }
+          }).webStoreScan(detected.payload);
+        }, 800);
+      }
+
+      window.pickQuickCandidate = function(idx, sIdx) {
+        const c = quickItems[idx].candidates[sIdx];
+        quickItems[idx].sku = c.sku; quickItems[idx].name = c.name; quickItems[idx].spec = c.spec;
+        renderQuickPreview();
+      }
+
+      function renderQuickPreview() {
+        const tbody = $('quick-tbody'); tbody.innerHTML = "";
+        if (!quickItems.length) { tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:36px; color:var(--gray);">尚無資料</td></tr>'; return; }
+        quickItems.forEach((item, idx) => {
+          const tr = document.createElement('tr');
+          let dropdown = "";
+          if (item.candidates && item.candidates.length > 1) {
+            dropdown = `<select class="quick-candidate-select" onchange="pickQuickCandidate(${idx}, this.selectedIndex)">`;
+            item.candidates.forEach((c, cIdx) => { dropdown += `<option value="${cIdx}" ${c.sku===item.sku?"selected":""}>${c.name} (${c.sku})</option>`; });
+            dropdown += `</select>`;
+          }
+          tr.innerHTML = `
+            <td class="text-right">${idx + 1}</td>
+            <td><div style="display:flex;flex-direction:column;gap:6px;"><input type="text" id="quick-input-${idx}" value="${item.sku || item.name}" oninput="handleQuickInput(${idx}, this.value)" class="mono"><div style="font-size:12px; font-weight:600; color:var(--brand);">${item.candidates?.length > 1 ? '⚠ 多筆候選' : (item.name || '')}</div>${dropdown}</div></td>
+            <td><input type="text" value="${item.spec || ""}" onchange="quickItems[${idx}].spec=this.value"></td>
+            <td><input type="number" value="${item.pos || ""}" onchange="quickItems[${idx}].pos=this.value"></td>
+            <td><input type="number" value="${item.real || ""}" onchange="quickItems[${idx}].real=this.value"></td>
+            <td><input type="text" value="${item.remark || ""}" onchange="quickItems[${idx}].remark=this.value"></td>
+            <td style="text-align:center;"><button class="btn btn-danger" style="padding:7px 10px; font-size:12px;" onclick="quickItems.splice(${idx},1); renderQuickPreview();">刪除</button></td>`;
+          tbody.appendChild(tr);
+        });
+      }
+
+      function renderReport(stores, meta) {
+        const container = $('report-container'); container.innerHTML = "";
+        if (!stores || !stores.length) { container.innerHTML = '<div class="col-span-full text-center text-slate-400 text-sm py-10">此區間查無資料</div>'; return; }
+        stores.forEach(s => {
+          const card = document.createElement('div');
+          card.className = "bg-white border border-slate-200 rounded-2xl shadow-sm p-5 flex flex-col";
+          const sep = () => parts.length ? ' mt-4 pt-3 border-t border-slate-100' : '';
+          const parts = [];
+          if (s.planTotal) parts.push(`
+            <div class="text-[11px] font-bold text-slate-400 tracking-wider mb-2">預排盤點</div>
+            <div class="grid grid-cols-3 gap-2 mb-3 text-center">
+              <div class="bg-slate-50 rounded-xl py-2"><div class="text-lg font-black text-slate-800">${s.planDone}／${s.planTotal}</div><div class="text-[10px] text-slate-400 font-bold">已完成</div></div>
+              <div class="bg-slate-50 rounded-xl py-2"><div class="text-lg font-black text-slate-800">${s.planTotal - s.planDone}</div><div class="text-[10px] text-slate-400 font-bold">待盤</div></div>
+              <div class="bg-rose-50 rounded-xl py-2"><div class="text-lg font-black text-rose-600">${s.planDiff}</div><div class="text-[10px] text-rose-400 font-bold">有差異</div></div>
+            </div>
+            <button onclick="showPlanDetails('${s.storeCode}', this)" class="w-full py-2 bg-white border border-brand-border text-brand rounded-xl text-xs font-bold hover:bg-brand-light transition-all">預排明細</button>
+            <div class="report-details-box mt-3" style="display:none;"></div>`);
+          const recPart = s.recordCount ? `
+            <div class="text-[11px] font-bold text-slate-400 tracking-wider mb-2${sep()}">數量盤點</div>
+            <div class="grid grid-cols-3 gap-2 mb-3 text-center">
+              <div class="bg-slate-50 rounded-xl py-2"><div class="text-lg font-black text-slate-800">${s.itemCount}</div><div class="text-[10px] text-slate-400 font-bold">品項</div></div>
+              <div class="bg-slate-50 rounded-xl py-2"><div class="text-lg font-black text-slate-800">${s.recordCount}</div><div class="text-[10px] text-slate-400 font-bold">筆數</div></div>
+              <div class="bg-rose-50 rounded-xl py-2"><div class="text-lg font-black text-rose-600">${s.diffCount}</div><div class="text-[10px] text-rose-400 font-bold">異常</div></div>
+            </div>
+            <button onclick="showReportDetails('${s.storeCode}', this)" class="w-full py-2 bg-white border border-brand-border text-brand rounded-xl text-xs font-bold hover:bg-brand-light transition-all">查看明細</button>
+            <div class="report-details-box mt-3" style="display:none;"></div>` : '';
+          if (recPart) parts.push(recPart);
+          const lotPart = s.lotCount ? `
+            <div class="text-[11px] font-bold text-slate-400 tracking-wider mb-2${sep()}">批號盤點</div>
+            <div class="grid grid-cols-3 gap-2 mb-3 text-center">
+              <div class="bg-slate-50 rounded-xl py-2"><div class="text-lg font-black text-slate-800">${s.lotLots}</div><div class="text-[10px] text-slate-400 font-bold">批號</div></div>
+              <div class="bg-slate-50 rounded-xl py-2"><div class="text-lg font-black text-slate-800">${s.lotCount}</div><div class="text-[10px] text-slate-400 font-bold">筆數</div></div>
+              <div class="bg-slate-50 rounded-xl py-2"><div class="text-lg font-black text-slate-800">${s.lotQty}</div><div class="text-[10px] text-slate-400 font-bold">總數量</div></div>
+            </div>
+            <button onclick="showLotDetails('${s.storeCode}', this)" class="w-full py-2 bg-white border border-brand-border text-brand rounded-xl text-xs font-bold hover:bg-brand-light transition-all">批號明細</button>
+            <div class="report-details-box mt-3" style="display:none;"></div>` : '';
+          card.setAttribute('data-store', s.storeCode);
+          card.innerHTML = `
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-base font-black text-brand">${s.storeCode}</h3>
+              <button type="button" class="rep-solo" onclick="focusReportStore('${s.storeCode}')">打開</button>
+            </div>${parts.join('')}${lotPart}`;
+          container.appendChild(card);
+        });
+        focusReportStore(reportFocus);
+      }
+
+      let reportFocus = '';
+      window.focusReportStore = function(store) {
+        reportFocus = store || '';
+        const container = $('report-container');
+        container.classList.toggle('focus', !!reportFocus);
+        Array.from(container.children).forEach(c => {
+          const st = c.getAttribute('data-store');
+          if (st) c.style.display = !reportFocus || st === reportFocus ? '' : 'none';
+          const solo = c.querySelector('.rep-solo');
+          if (solo) solo.style.display = reportFocus ? 'none' : '';
+        });
+        const old = container.querySelector('.rep-none'); if (old) old.remove();
+        const cards = container.querySelectorAll('[data-store]');
+        if (reportFocus && cards.length && !container.querySelector('[data-store="' + reportFocus + '"]')) {
+          const none = document.createElement('div');
+          none.className = 'rep-none text-center text-slate-400 text-sm py-10';
+          none.textContent = '此區間 ' + reportFocus + ' 查無資料';
+          container.appendChild(none);
+        }
+        $('rep-focus-bar').style.display = reportFocus ? 'flex' : 'none';
+        $('rep-focus-name').textContent = reportFocus;
+        $('report-store').value = reportFocus;
+        if (reportFocus) $('sec-report').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      };
+
+      window.showReportDetails = function(storeCode, btn) {
+        const box = btn.nextElementSibling; if (box.style.display === "block") { box.style.display = "none"; btn.textContent = "查看明細"; return; }
+        btn.disabled = true; btn.textContent = "讀取中...";
+        const start = $('report-start').value; const end = $('report-end').value;
+        google.script.run.withSuccessHandler(res => {
+          btn.disabled = false; btn.textContent = "收合明細"; box.style.display = "block";
+          if (res.ok && res.records && res.records.length > 0) {
+            let html = '<div class="space-y-2 max-h-[55vh] overflow-y-auto pr-1">';
+            res.records.forEach(r => {
+              const isAnomaly = !!r.anomaly;
+              const tag = isAnomaly
+                ? '<span class="pill pill-warn">資料異常</span>'
+                : (r.hasDiff ? '<span class="pill pill-warn">差異</span>' : '<span class="pill pill-ok">一致</span>');
+              const fmt = v => (v === '' || v === null || v === undefined) ? '—' : v;
+              const diffShow = isAnomaly ? '異常' : ((r.diff === '' || r.diff === null || r.diff === undefined) ? 0 : r.diff);
+              const dn = Number(r.diff);
+              const diffColor = isAnomaly ? 'color:var(--brand-warning);' : (dn > 0 ? 'color:#1D4ED8;' : (dn < 0 ? 'color:#B91C1C;' : 'color:var(--ink);'));
+              const timeShort = String(r.time || '').slice(0, 16);
+              html += `
+                <div class="border border-slate-200 rounded-xl p-3">
+                  <div class="flex items-center justify-between gap-2 mb-1.5">
+                    <span class="text-[11px] text-slate-400 font-medium">${timeShort}</span>
+                    ${tag}
+                  </div>
+                  <div class="mono text-sm font-bold text-slate-800 break-all">${r.sku || ""}</div>
+                  <div class="text-xs text-slate-500 break-all mb-2">${r.name || ""} ${r.spec || ""}</div>
+                  <div class="flex flex-wrap gap-x-5 gap-y-1 text-xs">
+                    <span class="text-slate-500">POS：<b class="text-slate-800">${fmt(r.pos)}</b></span>
+                    <span class="text-slate-500">實際：<b class="text-slate-800">${fmt(r.real)}</b></span>
+                    <span class="text-slate-500">差異：<b style="${diffColor}">${diffShow}</b></span>
+                  </div>
+                </div>`;
+            });
+            html += '</div>'; box.innerHTML = html;
+          } else { box.innerHTML = `<p style="padding:18px; text-align:center; color:var(--gray); font-size:13px;">此區間無明細資料</p>`; }
+        }).withFailureHandler(err => {
+          btn.disabled = false; btn.textContent = "查看明細";
+          box.style.display = "block"; box.innerHTML = `<p style="padding:18px; text-align:center; color:var(--brand); font-size:13px;">讀取失敗：${escHtml(err && err.message || err)}</p>`;
+        }).webReportRecords({ startDate: start, endDate: end, storeCode: storeCode, includeZero: true });
+      };
+
+      window.showPlanDetails = function(storeCode, btn) {
+        const box = btn.nextElementSibling; if (box.style.display === "block") { box.style.display = "none"; btn.textContent = "預排明細"; return; }
+        btn.disabled = true; btn.textContent = "讀取中...";
+        const fmt = v => (v === '' || v === null || v === undefined) ? '—' : escHtml(v);
+        google.script.run.withSuccessHandler(res => {
+          btn.disabled = false; btn.textContent = "收合明細"; box.style.display = "block";
+          if (res && res.ok && res.records && res.records.length) {
+            box.innerHTML = '<div class="space-y-2 max-h-[55vh] overflow-y-auto pr-1">' + res.records.map(r => {
+              const dn = Number(r.diff);
+              const diffColor = !r.done ? 'color:var(--gray);' : (dn > 0 ? 'color:#1D4ED8;' : (dn < 0 ? 'color:#B91C1C;' : 'color:var(--ink);'));
+              const tag = !r.done ? '<span class="pill pill-warn">待盤</span>' : (dn ? '<span class="pill pill-warn">差異</span>' : '<span class="pill pill-ok">一致</span>');
+              return `
+                <div class="border border-slate-200 rounded-xl p-3">
+                  <div class="flex items-center justify-between gap-2 mb-1.5">
+                    <span class="text-[11px] text-slate-400 font-medium">${escHtml(r.date)}${r.staff ? '　' + escHtml(r.staff) : ''}</span>
+                    ${tag}
+                  </div>
+                  <div class="mono text-sm font-bold text-slate-800 break-all">${escHtml(r.sku)}</div>
+                  <div class="text-xs text-slate-500 break-all mb-2">${escHtml(r.name)} ${escHtml(r.spec)}</div>
+                  <div class="flex flex-wrap gap-x-5 gap-y-1 text-xs">
+                    <span class="text-slate-500">POS：<b class="text-slate-800">${fmt(r.pos)}</b></span>
+                    <span class="text-slate-500">實點：<b class="text-slate-800">${fmt(r.qty)}</b></span>
+                    <span class="text-slate-500">差異：<b style="${diffColor}">${r.done ? escHtml(r.diff) : '—'}</b></span>
+                  </div>
+                </div>`;
+            }).join('') + '</div>';
+          } else { box.innerHTML = `<p style="padding:18px; text-align:center; color:var(--gray); font-size:13px;">此區間無預排品項</p>`; }
+        }).withFailureHandler(err => {
+          btn.disabled = false; btn.textContent = "預排明細";
+          box.style.display = "block"; box.innerHTML = `<p style="padding:18px; text-align:center; color:var(--brand); font-size:13px;">讀取失敗：${escHtml(err && err.message || err)}</p>`;
+        }).webReportPlanRecords({ startDate: $('report-start').value, endDate: $('report-end').value, storeCode: storeCode });
+      };
+
+      window.showLotDetails = function(storeCode, btn) {
+        const box = btn.nextElementSibling; if (box.style.display === "block") { box.style.display = "none"; btn.textContent = "批號明細"; return; }
+        btn.disabled = true; btn.textContent = "讀取中...";
+        const esc = v => String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+        google.script.run.withSuccessHandler(res => {
+          btn.disabled = false; btn.textContent = "收合明細"; box.style.display = "block";
+          if (res.ok && res.records && res.records.length) {
+            box.innerHTML = '<div class="space-y-2 max-h-[55vh] overflow-y-auto pr-1">' + res.records.map(r => `
+                <div class="border border-slate-200 rounded-xl p-3">
+                  <div class="flex items-center justify-between gap-2 mb-1.5">
+                    <span class="text-[11px] text-slate-400 font-medium">${esc(r.time)}</span>
+                    <span class="text-[11px] text-slate-400 font-medium">${esc(r.staff)}</span>
+                  </div>
+                  <div class="mono text-sm font-bold text-slate-800 break-all">${esc(r.sku)}</div>
+                  <div class="text-xs text-slate-500 break-all mb-2">${esc(r.name)} ${esc(r.spec)}</div>
+                  <div class="flex flex-wrap gap-x-5 gap-y-1 text-xs">
+                    <span class="text-slate-500 break-all">批號：<b class="mono text-slate-800">${esc(r.lot)}</b></span>
+                    <span class="text-slate-500">數量：<b class="text-slate-800">${esc(r.qty)}</b></span>
+                  </div>
+                </div>`).join('') + '</div>';
+          } else { box.innerHTML = `<p style="padding:18px; text-align:center; color:var(--gray); font-size:13px;">此區間無批號明細</p>`; }
+        }).withFailureHandler(err => {
+          btn.disabled = false; btn.textContent = "批號明細";
+          box.style.display = "block"; box.innerHTML = `<p style="padding:18px; text-align:center; color:var(--brand); font-size:13px;">讀取失敗：${esc(err && err.message || err)}</p>`;
+        }).webReportLotRecords({ startDate: $('report-start').value, endDate: $('report-end').value, storeCode: storeCode });
+      };
+
+      document.addEventListener('DOMContentLoaded', initApp);
+    </script>
+  </body>
+</html>

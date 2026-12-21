@@ -1,0 +1,1115 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<base target="_top">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>批號盤點</title>
+<script src="api.js"></script>
+<script src="https://unpkg.com/@zxing/library@0.20.0"></script>
+<script src="https://cdn.jsdelivr.net/npm/zxing-wasm@2.2.4/dist/iife/reader/index.js"></script>
+<style>
+  :root { --brand:#1B305C; --brand-dark:#111E3D; --tint:#F3F7FA; --ink:#1E293B; --muted:#64748B; --line:#E2E8F0; --bg:#F8FAFC; --warn:#BE123C; --warn-bg:#FFF1F2; --ok:#047857; }
+  * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; overflow:hidden; overscroll-behavior:none; }
+  body { font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; background:var(--bg); color:var(--ink); touch-action:manipulation; user-select:none; -webkit-user-select:none; }
+  button { font:inherit; color:inherit; background:#fff; border:1px solid var(--line); border-radius:14px; cursor:pointer; }
+  button:active { background:var(--tint); }
+  .mono { font-family:ui-monospace,Consolas,Menlo,monospace; }
+  svg { display:block; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+
+  #app { height:100dvh; display:grid; grid-template-rows:auto 1fr; }
+  header { display:flex; align-items:center; gap:18px; padding:10px 18px; background:var(--brand); color:#fff; }
+  header h1 { font-size:22px; font-weight:700; letter-spacing:.08em; }
+  #btnStore { background:transparent; border-color:rgba(255,255,255,.45); color:#fff; font-size:22px; font-weight:700; padding:6px 18px; min-height:48px; }
+  #btnStore:active { background:rgba(255,255,255,.15); }
+  #stats { margin-left:auto; font-size:20px; }
+  #stats b { font-size:26px; }
+  #sync { display:flex; align-items:center; gap:8px; font-size:18px; min-width:150px; justify-content:flex-end; }
+  #sync.bad { color:#FECDD3; font-weight:700; }
+
+  #app { grid-template-columns:minmax(0,1fr); }
+  main { min-height:0; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto auto minmax(0,1fr); gap:10px; padding:14px; }
+
+  #card { position:relative; min-height:230px; overflow:hidden; background:#fff; border:2px solid var(--line); border-radius:20px; padding:20px 26px; display:flex; flex-direction:column; }
+  #card.active { border-color:var(--brand); }
+  #card.err { border-color:var(--warn); }
+  .wait { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; color:var(--muted); text-align:center; }
+  .wait .big { font-size:38px; font-weight:700; color:var(--brand); }
+  .wait .sub { font-size:20px; }
+  .raw { font-size:18px; color:var(--muted); word-break:break-all; max-height:4.5em; overflow:hidden; user-select:text; -webkit-user-select:text; }
+
+  #entry { position:fixed; inset:0; z-index:20; display:none; padding:1.5vh 1.5vw; background:rgba(15,23,42,.6); }
+  #entry.show { display:flex; }
+  .entry-box { flex:1; min-width:0; display:grid; grid-template-columns:minmax(0,1fr) minmax(340px,32%); gap:20px; padding:22px; background:#fff; border-radius:22px; }
+  .entry-left { min-width:0; min-height:0; display:grid; grid-template-rows:minmax(0,1fr) auto; gap:10px; }
+  #entryBody { min-height:0; overflow:hidden; display:flex; flex-direction:column; gap:14px; }
+  .name { font-size:clamp(32px,4vw,54px); font-weight:700; line-height:1.2; color:var(--brand-dark); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .meta { font-size:clamp(20px,2.2vw,28px); display:flex; flex-wrap:wrap; gap:6px 26px; }
+  .acc { font-size:21px; font-weight:700; color:var(--warn); }
+  .e-grid { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:16px; }
+  .e-lot, .qtybox { min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; text-align:center; border-radius:18px; padding:10px 14px; }
+  .e-lot { background:var(--tint); }
+  .e-lot.missing { background:var(--warn-bg); color:var(--warn); }
+  .e-lot label, .qtybox label { font-size:20px; color:var(--muted); }
+  .e-lot.missing label { color:var(--warn); }
+  .lot-val { font-size:clamp(28px,3.4vw,46px); line-height:1.2; font-weight:700; color:var(--brand-dark); overflow-wrap:anywhere; }
+  .e-lot.missing .lot-val { font-size:clamp(26px,3vw,38px); color:var(--warn); }
+  #btnLot { margin-top:8px; padding:10px 22px; min-height:50px; font-size:20px; font-weight:600; color:var(--warn); }
+  .qtybox { border:3px solid var(--brand); }
+  #qty { font-size:clamp(90px,11vw,160px); line-height:1.05; font-weight:700; color:var(--brand); font-variant-numeric:tabular-nums; }
+  #qty.empty { color:#CBD5E1; }
+
+  #msg, #entryMsg { min-height:46px; display:flex; align-items:center; gap:10px; padding:6px 16px; border-radius:12px; font-size:22px; font-weight:600; color:var(--ok); }
+  #msg.err, #entryMsg.err { background:var(--warn-bg); color:var(--warn); }
+  #msg span, #entryMsg span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+  #listWrap { min-height:0; background:#fff; border:1px solid var(--line); border-radius:16px; overflow:auto; -webkit-overflow-scrolling:touch; }
+  .row { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:16px; align-items:center; width:100%; border:0; border-bottom:1px solid var(--line); border-radius:0; padding:10px 16px; text-align:left; min-height:60px; background:#fff; }
+  .row .n { font-size:20px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .row .s { font-size:15px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .row .q { font-size:30px; font-weight:700; color:var(--brand); font-variant-numeric:tabular-nums; }
+  .row .st { width:22px; color:var(--muted); }
+  .row .st.done { color:var(--ok); }
+  .empty-list { padding:24px; text-align:center; color:var(--muted); font-size:18px; }
+
+  .right { min-height:0; display:grid; grid-template-rows:auto auto minmax(0,1fr) auto; gap:10px; }
+  .tools { display:flex; flex-wrap:wrap; gap:10px; }
+  .tools button { flex:1 1 40%; min-height:58px; font-size:20px; font-weight:600; color:var(--brand); }
+  main .tools button { flex:1 1 0; min-width:0; }
+  .tools button.mode-on, .tools button.mode-on:active { background:var(--brand); border-color:var(--brand); color:#fff; }
+  .cont-last { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:24px; align-items:center; }
+  .cont-last .name { font-size:clamp(26px,3vw,40px); margin-bottom:8px; }
+  .cont-count { min-width:200px; text-align:center; border:3px solid var(--brand); border-radius:18px; padding:6px 18px 10px; }
+  .cont-count label { display:block; font-size:18px; color:var(--muted); }
+  .cont-count div { font-size:clamp(70px,9vw,110px); line-height:1.05; font-weight:700; color:var(--brand); font-variant-numeric:tabular-nums; }
+  #btnDel { color:var(--warn); flex-basis:100%; display:none; }
+  #boxes { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  #boxes button { min-height:76px; padding:6px 4px; background:var(--tint); border-color:var(--brand); color:var(--brand); font-size:24px; font-weight:700; line-height:1.15; }
+  #boxes button small { display:block; font-size:16px; font-weight:500; color:var(--muted); }
+  #pad { min-height:0; display:grid; grid-template-columns:repeat(3,1fr); grid-auto-rows:minmax(0,1fr); gap:10px; }
+  #pad button { font-size:clamp(34px,4.6vw,48px); font-weight:600; display:flex; align-items:center; justify-content:center; }
+  #pad button.fn { font-size:24px; color:var(--muted); background:var(--tint); }
+  #btnOk { min-height:92px; background:var(--brand); border-color:var(--brand); color:#fff; font-size:30px; font-weight:700; }
+  #btnOk:active { background:var(--brand-dark); }
+
+  .screen { position:fixed; inset:0; z-index:30; background:var(--bg); display:none; overflow:auto; padding:32px 24px; }
+  .screen.show { display:block; }
+  .store-box { max-width:780px; margin:0 auto; text-align:center; }
+  .store-box h2 { font-size:32px; color:var(--brand); margin-bottom:8px; }
+  .store-box p { font-size:19px; color:var(--muted); margin-bottom:24px; }
+  #storeGrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px; }
+  #storeGrid button { min-height:100px; font-size:34px; font-weight:700; color:var(--brand); }
+  #storeGrid button.cur { border:3px solid var(--brand); background:var(--tint); }
+  .staff-h { margin:28px 0 12px; font-size:24px; color:var(--brand); }
+  #staffGrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:10px; }
+  #staffGrid button { min-height:76px; padding:6px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; }
+  #staffGrid button b { font-size:24px; letter-spacing:.06em; color:var(--brand); }
+  #staffGrid button span { font-size:15px; color:var(--muted); }
+  #staffGrid button.on { background:var(--brand); border-color:var(--brand); }
+  #staffGrid button.on b, #staffGrid button.on span { color:#fff; }
+  #staffGrid .staff-note { grid-column:1 / -1; padding:14px; font-size:18px; color:var(--muted); }
+  #staffGrid .staff-note.err { color:var(--warn); font-weight:700; }
+  #btnStart { display:block; width:100%; margin-top:16px; min-height:72px; font-size:26px; font-weight:700; background:var(--brand); border-color:var(--brand); color:#fff; }
+  #btnStart:disabled { opacity:.4; cursor:not-allowed; }
+  #btnStore small { display:block; font-size:14px; font-weight:500; opacity:.85; max-width:40vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .link-btn { margin-top:26px; padding:14px 22px; font-size:18px; color:var(--muted); }
+  #loadNote { margin-top:18px; font-size:18px; color:var(--muted); min-height:1.4em; }
+  #loadNote.err { color:var(--warn); font-weight:700; }
+
+  #modal, #lotModal { position:fixed; inset:0; z-index:40; background:rgba(15,23,42,.5); display:none; align-items:flex-start; justify-content:center; padding:4vh 16px; }
+  #modal.show, #lotModal.show { display:flex; }
+  .sheet-f button + button { margin-left:10px; }
+  #btnLotSave { background:var(--brand); border-color:var(--brand); color:#fff; }
+  .sheet { width:min(820px,100%); max-height:88vh; display:flex; flex-direction:column; background:#fff; border-radius:20px; overflow:hidden; }
+  .sheet-h { padding:18px 20px 12px; }
+  .sheet-h h3 { font-size:25px; color:var(--brand); margin-bottom:6px; }
+  #searchInput, #lotInput { width:100%; margin-top:8px; padding:14px 16px; font-size:24px; border:2px solid var(--line); border-radius:12px; outline:none; font-family:inherit; user-select:text; -webkit-user-select:text; }
+  #searchInput:focus, #lotInput:focus { border-color:var(--brand); }
+  #results { flex:1; overflow:auto; min-height:120px; border-top:1px solid var(--line); }
+  #results button { display:block; width:100%; border:0; border-bottom:1px solid var(--line); border-radius:0; padding:14px 20px; text-align:left; min-height:70px; }
+  #results .n { font-size:22px; font-weight:600; }
+  #results .s { font-size:16px; color:var(--muted); }
+  .sheet-f { padding:12px 20px; border-top:1px solid var(--line); text-align:right; }
+  .sheet-f button { padding:12px 30px; font-size:20px; font-weight:600; }
+
+  #focusTip { position:fixed; inset:0; z-index:25; display:none; align-items:flex-end; justify-content:center; padding:18px; pointer-events:none; }
+  #focusTip.show { display:flex; }
+  #focusTip div { background:var(--warn); color:#fff; font-size:24px; font-weight:700; padding:16px 30px; border-radius:14px; }
+
+  .home { display:flex; align-items:center; gap:6px; min-height:48px; padding:6px 14px; border:1px solid rgba(255,255,255,.45); border-radius:14px; color:#fff; font-size:18px; font-weight:600; text-decoration:none; }
+  .home[hidden] { display:none; }
+  .home-link { display:inline-flex; align-items:center; min-height:44px; margin-bottom:12px; padding:6px 16px; border:1px solid var(--brand); border-radius:12px; color:var(--brand); background:#fff; font-size:17px; font-weight:600; text-decoration:none; }
+  .home-link[hidden] { display:none; }
+  .home-link:active { background:#EEF2F7; }
+  .home:active { background:rgba(255,255,255,.15); }
+
+  #cam { position:fixed; inset:0; z-index:50; display:none; flex-direction:column; background:#0F172A; }
+  #cam.show { display:flex; }
+  .cam-view { position:relative; flex:1; min-height:0; overflow:hidden; display:flex; align-items:center; justify-content:center; }
+  #camVideo { width:100%; height:100%; object-fit:cover; }
+  .cam-frame { position:absolute; width:min(60vw,60vh); height:min(60vw,60vh); border:3px solid #10B981; border-radius:20px; box-shadow:0 0 0 2000px rgba(15,23,42,.35); pointer-events:none; }
+  .cam-bar { display:grid; grid-template-columns:1fr auto auto auto; gap:12px; align-items:center; padding:14px 18px; background:#fff; }
+  #camHint { font-size:20px; font-weight:700; color:var(--brand); }
+  #camLast { font-size:18px; color:var(--ok); font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .cam-bar button { min-height:60px; padding:0 26px; font-size:22px; font-weight:700; }
+  #btnCamClose { background:var(--brand); border-color:var(--brand); color:#fff; }
+
+  @media (orientation:portrait) {
+    .entry-box { grid-template-columns:1fr; grid-template-rows:minmax(0,1fr) auto; }
+    .right { grid-template-rows:auto auto 280px auto; }
+    #btnOk { min-height:76px; }
+    .name { font-size:42px; }
+    .meta { font-size:26px; }
+    .lot-val { font-size:46px; }
+    #qty { font-size:120px; }
+  }
+
+  @media (max-width:700px), (max-height:520px) {
+    header { flex-wrap:wrap; gap:6px 10px; padding:8px 10px; }
+    header h1 { font-size:17px; letter-spacing:.04em; }
+    .home { min-height:36px; padding:2px 10px; font-size:14px; border-radius:10px; }
+    #btnStore { min-height:36px; padding:2px 12px; font-size:17px; border-radius:10px; }
+    #stats { font-size:13px; }
+    #stats b { font-size:17px; }
+    #sync { font-size:13px; min-width:0; gap:4px; }
+    #sync svg { width:16px; height:16px; }
+    main { gap:8px; padding:8px; }
+    #card { min-height:120px; padding:12px 14px; border-radius:14px; }
+    .wait { gap:6px; }
+    .wait svg { width:48px; height:48px; }
+    .wait .big { font-size:21px; }
+    .wait .sub { font-size:14px; }
+    main .tools { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:6px; }
+    main .tools button { grid-column:span 2; min-height:44px; font-size:15px; border-radius:10px; padding:0 4px; }
+    main .tools button:nth-child(-n+2) { grid-column:span 3; }
+    #msg, #entryMsg { min-height:34px; padding:4px 10px; font-size:15px; border-radius:8px; gap:6px; }
+    #msg svg, #entryMsg svg { width:18px; height:18px; flex:0 0 auto; }
+    .row { gap:10px; padding:8px 10px; min-height:52px; }
+    .row .n { font-size:16px; }
+    .row .s { font-size:12px; }
+    .row .q { font-size:22px; }
+    .empty-list { padding:16px; font-size:15px; }
+    .cont-last { gap:12px; }
+    .cont-last .name { font-size:18px; margin-bottom:4px; }
+    .cont-last .lot-val { font-size:16px; }
+    .cont-count { min-width:96px; padding:4px 10px 6px; border-radius:12px; }
+    .cont-count label { font-size:13px; }
+    .cont-count div { font-size:48px; }
+
+    #entry { padding:0; }
+    .entry-box { gap:10px; padding:10px; border-radius:0; }
+    #entryBody { gap:6px; }
+    .name { font-size:20px; }
+    .meta { font-size:15px; gap:2px 14px; }
+    .acc { font-size:15px; }
+    .e-grid { gap:8px; }
+    .e-lot, .qtybox { padding:6px 8px; border-radius:12px; gap:2px; }
+    .e-lot label, .qtybox label { font-size:13px; }
+    .lot-val { font-size:17px; }
+    .e-lot.missing .lot-val { font-size:16px; }
+    #btnLot { min-height:40px; padding:4px 14px; font-size:15px; margin-top:4px; }
+    .qtybox { border-width:2px; }
+    #qty { font-size:56px; }
+    .right { gap:6px; }
+    .right .tools { gap:6px; }
+    .right .tools button { min-height:42px; font-size:15px; border-radius:10px; }
+    #boxes { gap:6px; }
+    #boxes button { min-height:50px; font-size:17px; border-radius:10px; }
+    #boxes button small { font-size:12px; }
+    #pad { gap:6px; }
+    #pad button { font-size:26px; border-radius:10px; }
+    #pad button.fn { font-size:16px; }
+    #pad svg { width:28px; height:28px; }
+    #btnOk { min-height:52px; font-size:20px; border-radius:10px; }
+
+    .screen { padding:18px 12px; }
+    .store-box h2 { font-size:22px; }
+    .store-box p { font-size:14px; margin-bottom:14px; }
+    #storeGrid { grid-template-columns:repeat(auto-fit,minmax(100px,1fr)); gap:8px; }
+    #storeGrid button { min-height:60px; font-size:22px; border-radius:10px; }
+    .link-btn { margin-top:16px; padding:10px 14px; font-size:14px; }
+    .staff-h { margin:18px 0 8px; font-size:18px; }
+    #staffGrid { grid-template-columns:repeat(auto-fill,minmax(88px,1fr)); gap:6px; }
+    #staffGrid button { min-height:56px; border-radius:10px; }
+    #staffGrid button b { font-size:18px; }
+    #staffGrid button span { font-size:12px; }
+    #staffGrid .staff-note { font-size:14px; padding:8px; }
+    #btnStart { min-height:52px; font-size:20px; border-radius:10px; margin-top:10px; }
+    #btnStore small { font-size:11px; max-width:46vw; }
+    #loadNote { font-size:14px; }
+
+    #modal, #lotModal { padding:8px; }
+    .sheet { border-radius:14px; max-height:94vh; }
+    .sheet-h { padding:12px 12px 8px; }
+    .sheet-h h3 { font-size:18px; }
+    #searchInput, #lotInput { padding:10px 12px; font-size:17px; }
+    #results button { padding:10px 12px; min-height:54px; }
+    #results .n { font-size:16px; }
+    #results .s { font-size:13px; }
+    .sheet-f { padding:8px 12px; }
+    .sheet-f button { padding:10px 20px; font-size:16px; }
+    #focusTip div { font-size:17px; padding:12px 18px; }
+
+    .cam-frame { width:min(70vw,70vh); height:min(70vw,70vh); }
+    .cam-bar { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; padding:8px 10px; }
+    .cam-bar > div:first-child { grid-column:1 / -1; }
+    #camHint { font-size:15px; }
+    #camLast { font-size:13px; }
+    .cam-bar button { min-height:46px; padding:0 6px; font-size:16px; border-radius:10px; }
+  }
+
+  @media (max-width:700px) and (orientation:portrait) {
+    .entry-box { grid-template-columns:1fr; grid-template-rows:minmax(0,1fr) auto; }
+    .right { grid-template-rows:auto auto minmax(190px,32vh) auto; }
+    .e-grid { grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); }
+  }
+
+  @media (max-height:520px) and (orientation:landscape) {
+    .entry-box { grid-template-columns:minmax(0,1fr) minmax(260px,40%); }
+    .right { grid-template-rows:auto auto minmax(0,1fr) auto; }
+    #qty { font-size:44px; }
+    #card { min-height:90px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <a id="btnHome" class="home" href="index.html" target="_top">返回盤點主頁</a>
+    <h1>批號盤點</h1>
+    <button id="btnStore" type="button">選擇地點</button>
+    <div id="stats">品項 <b id="statItems">0</b> ・ 總數 <b id="statTotal">0</b></div>
+    <div id="sync"></div>
+  </header>
+  <main>
+    <div id="card"></div>
+    <div class="tools">
+      <button id="btnModeEach" type="button">逐筆輸入數量</button>
+      <button id="btnModeCont" type="button">連續刷（每刷 +1）</button>
+      <button id="btnSearch" type="button">手動查品項</button>
+      <button id="btnCam" type="button">相機掃描</button>
+      <button id="btnShot" type="button">拍照解析</button>
+    </div>
+    <input type="file" id="fShot" accept="image/*" capture="environment" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
+    <div id="msg"></div>
+    <div id="listWrap"></div>
+  </main>
+</div>
+
+<div id="entry" role="dialog" aria-modal="true" aria-label="輸入數量">
+  <div class="entry-box">
+    <div class="entry-left">
+      <div id="entryBody"></div>
+      <div id="entryMsg"></div>
+    </div>
+    <div class="right">
+      <div class="tools">
+        <button id="btnSkip" type="button">跳過這筆</button>
+        <button id="btnDel" type="button">刪除這筆</button>
+      </div>
+      <div id="boxes"></div>
+      <div id="pad"></div>
+      <button id="btnOk" type="button">確認（Enter）</button>
+    </div>
+  </div>
+</div>
+
+<div id="lotModal">
+  <div class="sheet">
+    <div class="sheet-h">
+      <h3>輸入批號</h3>
+      <input id="lotInput" type="text" placeholder="輸入或掃描批號" autocomplete="off">
+    </div>
+    <div class="sheet-f"><button id="btnLotCancel" type="button">取消</button><button id="btnLotSave" type="button">確定</button></div>
+  </div>
+</div>
+
+<div id="storeScreen" class="screen">
+  <div class="store-box">
+    <a id="btnHome2" class="home-link" href="index.html" target="_top">← 返回盤點主頁</a>
+    <h2>選擇盤點地點</h2>
+    <p>選地點與盤點人員後按「開始盤點」。掃描槍請設定為鍵盤輸入模式。</p>
+    <div id="storeGrid"></div>
+    <div id="staffWrap" hidden>
+      <h3 class="staff-h">盤點人員（可複選）</h3>
+      <div id="staffGrid"></div>
+      <button id="btnStart" type="button" disabled>開始盤點</button>
+    </div>
+    <button id="btnNewRound" class="link-btn" type="button">開始新一輪（清空畫面清單，已上傳的紀錄不受影響）</button>
+    <div id="loadNote"></div>
+  </div>
+</div>
+
+<div id="modal">
+  <div class="sheet">
+    <div class="sheet-h">
+      <h3 id="modalTitle">查品項</h3>
+      <input id="searchInput" type="text" placeholder="輸入品名、商品代號或條碼" autocomplete="off">
+    </div>
+    <div id="results"></div>
+    <div class="sheet-f"><button id="btnModalClose" type="button">取消</button></div>
+  </div>
+</div>
+
+<div id="cam" role="dialog" aria-modal="true" aria-label="相機掃描">
+  <div class="cam-view">
+    <video id="camVideo" playsinline muted></video>
+    <div class="cam-frame"></div>
+  </div>
+  <div class="cam-bar">
+    <div style="min-width:0;"><div id="camHint"></div><div id="camLast"></div></div>
+    <button id="btnCamShot" type="button">改用拍照</button>
+    <button id="btnCamFlip" type="button" style="display:none;">切換鏡頭</button>
+    <button id="btnCamClose" type="button">完成</button>
+  </div>
+</div>
+
+<div id="focusTip"><div>點一下畫面，才能繼續掃描</div></div>
+
+<script>
+(function () {
+  'use strict';
+  var STORES = ['F201', 'F202', 'F203', 'F204', 'F205', 'F207', 'F301'];
+  var KEY_SESSION = 'scanCount.session.v2', KEY_OLD_SESSION = 'scanCount.session.v1', KEY_PRODUCTS = 'scanCount.products.v1';
+  var DIGIT_IDLE_MS = 80;
+  var TEXT_IDLE_MS = 400;
+  var SCAN_MIN_DIGITS = 6;
+  var MAX_QTY_DIGITS = 5;
+  var B_240 = { label: '整箱', n: 240, sub: '12盒/箱' }, B_180 = { label: '整箱', n: 180, sub: '12盒/箱' };
+  var B_49 = { label: '整箱', n: 49, sub: '49/箱' }, B_36 = { label: '整箱', n: 36, sub: '36/箱' }, B_16 = { label: '整箱', n: 16, sub: '16/箱' };
+  var B_H20 = { label: '整盒', n: 20, sub: '20/盒' }, B_H15 = { label: '整盒', n: 15, sub: '15/盒' };
+  var B_BARE24 = { label: '裸瓶', n: 24, sub: '無鐵罐裝' };
+  var BOX = {
+    g:  { 2: [B_H20, B_240], 5: [B_H20, B_240], 15: [B_H15, B_180], 50: [B_49] },
+    ml: { 15: [B_H15, B_BARE24], 50: [B_49], 100: [B_49], 200: [B_36], 500: [B_16], 1000: [B_16] }
+  };
+  var BATCH = 40;
+
+  var ICON = {
+    qr: '<svg width="96" height="96" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM21 14v.01M21 21h-4v-4M14 21v-.01"/></svg>',
+    back: '<svg width="40" height="40" viewBox="0 0 24 24"><path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1zM17 9.5l-5 5M12 9.5l5 5"/></svg>',
+    check: '<svg width="22" height="22" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>',
+    alert: '<svg width="24" height="24" viewBox="0 0 24 24"><path d="M12 3l9.5 17h-19zM12 10v4M12 17.5v.01"/></svg>',
+    clock: '<svg width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function load(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+  function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function today() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+
+  var S = load(KEY_SESSION, null) || { store: '', date: today(), items: [], ops: [] };
+  var NO_PRODUCT = { sku: '', spec: '', name: '' };
+  var products = [], bySku = {}, byBarcode = {};
+  var cur = null;
+  var qty = '';
+  var lastMsg = { text: '', err: false };
+  var lastT = 0;
+  var syncing = false, syncFailed = false, syncTimer = null;
+  var CONT_REPEAT_MS = 300;
+  var lastContRaw = '', lastContAt = 0, lastContId = 0;
+
+  function isCont() { return S.mode === 'cont'; }
+  function persist() { save(KEY_SESSION, S); }
+  function pendingCount() { return S.ops.length; }
+  function nextT() { lastT = Math.max(Date.now(), lastT + 1); return lastT; }
+  function dayKey(t) { var d = new Date(t); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+  function itemById(id) { return S.items.filter(function (i) { return i.id === id; })[0]; }
+  function pushOp(op) { op.id = nextT(); op.staff = (S.staffNames || []).join('、'); S.ops.push(op); }
+  function addRecord(c, n, cont, box) {
+    var t = nextT(), it = S.items.filter(function (i) { return i.sku === c.sku && i.lot === c.lot && dayKey(i.t) === dayKey(t); })[0], merged = !!it;
+    if (it) {
+      it.qty = String(Number(it.qty) + Number(n));
+      S.items.splice(S.items.indexOf(it), 1);
+      S.items.push(it);
+    } else {
+      it = { id: t, t: t, sku: c.sku, spec: c.spec, name: c.name, lot: c.lot, qty: String(n) };
+      S.items.push(it);
+    }
+    pushOp({ op: 'add', cont: !!cont, box: box || '', itemId: it.id, t: t, sku: c.sku, spec: c.spec, name: c.name, lot: c.lot, qty: String(n) });
+    return { merged: merged, item: it };
+  }
+
+  function normSku(s) { return String(s || '').replace(/\s+/g, '').toUpperCase().replace(/(\d)(MG|KG|ML|CC|G|L)$/, '$1'); }
+  function mainOf(s) { return String(s).replace(/-.*$/, ''); }
+  function setProducts(rows) {
+    bySku = {}; byBarcode = {}; var list = [];
+    rows.forEach(function (r) {
+      var p = bySku[normSku(r[1])];
+      if (!p) { p = { sku: r[1], spec: r[2] || '', name: r[3] || '', codes: [] }; bySku[normSku(r[1])] = p; list.push(p); }
+      if (r[0]) { p.codes.push(String(r[0])); (byBarcode[String(r[0])] = byBarcode[String(r[0])] || []).push(p); }
+    });
+    products = list;
+  }
+
+  function sharedProduct(list, sku) {
+    if (list.length === 1) return list[0];
+    var names = list.map(function (p) { return String(p.name).replace(/[\s\-]*\d+(?:\.\d+)?\s*(?:ml|mg|kg|cc|g|l)\s*$/i, '').trim(); });
+    var same = names.every(function (n) { return n === names[0]; });
+    return { sku: sku, spec: '', name: same ? names[0] : '' };
+  }
+  function productOf(text) {
+    try { text = decodeURIComponent(text); } catch (e) {}
+    var segs = text.split(/[;；\s]+/).filter(Boolean);
+    for (var i = 0; i < segs.length; i++) {
+      if (byBarcode[segs[i]]) return sharedProduct(byBarcode[segs[i]], '');
+    }
+    var re = /(?:^|[^A-Z0-9])([A-Z]{2,5}\d{3}(?:\s*-\s*\d+(?:\.\d+)?\s*(?:MG|KG|ML|CC|G|L)?)?)(?![A-Z0-9])/g, m, up = text.toUpperCase();
+    while ((m = re.exec(up))) {
+      var key = normSku(m[1]);
+      if (bySku[key]) return bySku[key];
+      var main = mainOf(key);
+      var same = products.filter(function (p) { return mainOf(normSku(p.sku)) === main; });
+      if (same.length) return sharedProduct(same, main);
+    }
+    return NO_PRODUCT;
+  }
+
+  function sizeOf(c) {
+    var head = String(c.lot || '').split(/[;；]/)[0];
+    var m = String(c.spec || '').match(/(\d+(?:\.\d+)?)\s*(ml|g)\b/i) || head.match(/-\s*(\d+(?:\.\d+)?)\s*(ml|g)\b/i);
+    return m ? { n: Number(m[1]), unit: m[2].toLowerCase() } : null;
+  }
+  function boxOptions(c) {
+    var size = sizeOf(c);
+    if (!size) return [];
+    var isOil = /^FLE\d/.test(String(c.sku || c.lot || '').trim().toUpperCase());
+    return ((isOil || size.unit === 'g') ? BOX.g : BOX.ml)[size.n] || [];
+  }
+
+  var audio = null;
+  function unlockAudio() { try { if (!audio) { var AC = window.AudioContext || window.webkitAudioContext; if (AC) audio = new AC(); } if (audio && audio.state === 'suspended') audio.resume(); } catch (e) {} }
+  function tone(freq, ms, at) {
+    if (!audio) return;
+    try {
+      var o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + (at || 0);
+      o.frequency.value = freq; g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + ms / 1000);
+      o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + ms / 1000);
+    } catch (e) {}
+  }
+  function beepOk() { tone(1100, 110); }
+  function beepSaved() { tone(880, 70); tone(1320, 90, 0.08); }
+  function beepErr() { tone(220, 220); tone(220, 260, 0.28); }
+
+  function say(text, err) { lastMsg = { text: text || '', err: !!err }; renderMsg(); if (err) beepErr(); }
+  function renderMsg() {
+    var html = lastMsg.text ? (lastMsg.err ? ICON.alert : ICON.check) + '<span>' + esc(lastMsg.text) + '</span>' : '';
+    [$('msg'), $('entryMsg')].forEach(function (el) { el.className = lastMsg.err ? 'err' : ''; el.innerHTML = html; });
+  }
+  function renderWait() {
+    $('btnModeEach').className = isCont() ? '' : 'mode-on';
+    $('btnModeCont').className = isCont() ? 'mode-on' : '';
+    var last = isCont() && lastContId ? itemById(lastContId) : null;
+    if (last) {
+      $('card').innerHTML = '<div class="cont-last"><div>' + (last.name ? '<div class="name">' + esc(last.name) + '</div>' : '') +
+        '<div class="lot-val mono">' + esc(last.lot) + '</div></div><div class="cont-count"><label>累計</label><div>' + esc(last.qty) + '</div></div></div>';
+    } else if (isCont()) {
+      $('card').innerHTML = '<div class="wait">' + ICON.qr + '<div class="big">連續刷模式</div><div class="sub">每刷一次自動 +1，不用輸入數量</div></div>';
+    } else {
+      $('card').innerHTML = '<div class="wait">' + ICON.qr + '<div class="big">請掃描批號 QR Code</div><div class="sub">掃到後直接用鍵盤打數量，按 Enter 存檔</div></div>';
+    }
+  }
+  function renderCard() {
+    renderWait();
+    $('entry').classList.toggle('show', !!cur);
+    if (cur) {
+      $('entryBody').innerHTML =
+        (cur.name ? '<div class="name">' + esc(cur.name) + '</div>' : '') +
+        (cur.sku ? '<div class="meta"><span class="mono">' + esc(cur.sku) + '</span>' + (cur.spec ? '<span>' + esc(cur.spec) + '</span>' : '') + '</div>' : '') +
+        (cur.editId ? '<div class="acc">修改已記錄的數量</div>' : '') +
+        '<div class="e-grid"><div class="e-lot' + (cur.lot ? '' : ' missing') + '"><label>批號</label>' +
+        '<div class="lot-val mono">' + esc(cur.lot || '未讀到批號') + '</div>' +
+        (cur.lot || cur.editId ? '' : '<button id="btnLot" type="button">輸入批號</button>') + '</div>' +
+        '<div class="qtybox"><label>數量</label><div id="qty" class="' + (qty ? '' : 'empty') + '">' + esc(qty || '0') + '</div></div></div>';
+    }
+    $('btnOk').textContent = (cur && cur.editId) ? '更新數量（Enter）' : '確認（Enter）';
+    $('btnSkip').textContent = (cur && cur.editId) ? '取消修改' : '跳過這筆';
+    $('btnDel').style.display = (cur && cur.editId) ? 'block' : 'none';
+    var opts = (cur && !cur.editId) ? boxOptions(cur) : [];
+    $('boxes').innerHTML = opts.map(function (b) { return '<button type="button" data-box="' + b.n + '" data-label="' + b.label + '">' + b.label + b.n + '<small>' + b.sub + '</small></button>'; }).join('');
+    $('boxes').style.display = opts.length ? '' : 'none';
+    resetDel();
+  }
+  function renderQty() { var q = $('qty'); if (q) { q.textContent = qty || '0'; q.className = qty ? '' : 'empty'; } }
+  function renderList() {
+    var live = S.items.slice().reverse();
+    var total = 0, waiting = {};
+    live.forEach(function (i) { total += Number(i.qty) || 0; });
+    S.ops.forEach(function (o) { waiting[o.itemId] = 1; });
+    $('statItems').textContent = live.length;
+    $('statTotal').textContent = total;
+    $('listWrap').innerHTML = live.length ? live.map(function (i) {
+      var done = !waiting[i.id];
+      return '<button class="row" type="button" data-id="' + i.id + '"><div><div class="n">' + esc(i.name || i.sku || i.lot) + '</div><div class="s mono">' + esc([i.sku, i.lot].filter(Boolean).join(' ・ ')) + '</div></div>' +
+        '<div class="q">' + esc(i.qty) + '</div><div class="st ' + (done ? 'done' : '') + '">' + (done ? ICON.check : ICON.clock) + '</div></button>';
+    }).join('') : '<div class="empty-list">本輪尚無紀錄，點任一筆可修改數量</div>';
+  }
+  function renderSync() {
+    var n = pendingCount(), el = $('sync');
+    el.className = syncFailed ? 'bad' : '';
+    if (syncFailed) el.innerHTML = ICON.alert + '連線失敗，待上傳 ' + n + '（已存本機）';
+    else if (n) el.innerHTML = ICON.clock + '上傳中 ' + n;
+    else el.innerHTML = ICON.check + '已全部上傳';
+  }
+  function renderAll() {
+    $('btnStore').innerHTML = S.store ? esc(S.store) + ((S.staffNames || []).length ? '<small>' + esc(S.staffNames.join('、')) + '</small>' : '') : '選擇地點';
+    renderCard(); renderMsg(); renderList(); renderSync();
+  }
+
+  function setCurrent(p, lot, raw) {
+    cur = { sku: p.sku, spec: p.spec, name: p.name, lot: lot || '', raw: raw || '' };
+    qty = '';
+    renderCard();
+  }
+  function handleScan(raw) {
+    lastScanAt = Date.now();
+    if (!S.store) return;
+    if (/^\d+$/.test(String(raw).trim())) { say('這是商品條碼，不會記錄；請掃批號 QR Code', true); return; }
+    if (cur) {
+      if (!qty) {
+        if (!cur.editId) {
+          if (cur.raw === raw) { beepOk(); return; }
+          say('上一筆還沒輸入數量。請先輸入，或按「跳過這筆」', true);
+          return;
+        }
+        cur = null;
+      } else if (!commit(true)) return;
+    }
+    var lot = String(raw).normalize('NFKC').trim();
+    if (isCont()) { contScan(raw, lot); return; }
+    setCurrent(productOf(lot), lot, raw); beepOk();
+    if (lastMsg.err) say('');
+  }
+  function contScan(raw, lot) {
+    var now = Date.now();
+    if (raw === lastContRaw && now - lastContAt < CONT_REPEAT_MS) return;
+    lastContRaw = raw; lastContAt = now;
+    var p = productOf(lot);
+    var c = { sku: p.sku, spec: p.spec, name: p.name, lot: lot };
+    var rec = addRecord(c, 1, true);
+    lastContId = rec.item.id;
+    say('已記錄：' + doneLabel(c) + ' × 1（累計 ' + rec.item.qty + '）');
+    beepSaved();
+    persist(); renderCard(); renderList(); renderSync(); flush();
+  }
+  function setMode(mode) {
+    S.mode = mode; lastContId = 0;
+    say(mode === 'cont' ? '已切換為連續刷，每刷一次 +1' : '已切換為逐筆輸入數量');
+    persist(); renderCard();
+  }
+  function doneLabel(c) { return [c.name || c.sku, c.lot ? '批號 ' + c.lot : '無批號'].filter(Boolean).join('、'); }
+  function commit(fromScan, box) {
+    if (!cur) { if (!fromScan) say('請先掃描商品', true); return false; }
+    if (qty === '') { say('請輸入數量', true); return false; }
+    var n = String(parseInt(qty, 10));
+    if (cur.editId) {
+      var it = itemById(cur.editId);
+      if (it) {
+        it.qty = n;
+        pushOp({ op: 'set', itemId: it.id, t: it.t, sku: it.sku, lot: it.lot, qty: n });
+      }
+      say('已更新：' + doneLabel(cur) + ' × ' + n);
+    } else {
+      var rec = addRecord(cur, n, false, box);
+      say('已記錄：' + doneLabel(cur) + (box ? ' ' + box : ' × ') + n + (rec.merged ? '（累計 ' + rec.item.qty + '）' : ''));
+    }
+    beepSaved();
+    cur = null; qty = '';
+    persist(); renderCard(); renderList(); renderSync(); flush();
+    return true;
+  }
+  function pushDigits(d) {
+    if (!cur) { say(isCont() ? '連續刷模式不用輸入數量；要改數量請點清單那一筆' : '請先掃描批號', true); return; }
+    if (lastMsg.err) say('');
+    lastScanAt = 0;
+    for (var i = 0; i < d.length; i++) {
+      if (qty === '0') qty = '';
+      if (qty.length < MAX_QTY_DIGITS) qty += d.charAt(i);
+    }
+    renderQty();
+  }
+  function backspace() { qty = qty.slice(0, -1); renderQty(); }
+  function skip() {
+    if (cur && cur.editId) say('已取消修改'); else if (cur) say('已跳過，未記錄');
+    cur = null; qty = '';
+    renderCard();
+  }
+  function startEdit(id) {
+    if (cur && qty && !cur.editId && !commit(true)) return;
+    var it = itemById(id);
+    if (!it) return;
+    cur = { sku: it.sku, spec: it.spec, name: it.name, lot: it.lot, raw: '', editId: id };
+    qty = String(it.qty); lastScanAt = 0;
+    say(''); renderCard();
+  }
+  var delArmed = false, delTimer = null;
+  function resetDel() { delArmed = false; clearTimeout(delTimer); $('btnDel').textContent = '刪除這筆'; }
+  function deleteCurrent() {
+    if (!cur || !cur.editId) return;
+    if (!delArmed) { delArmed = true; $('btnDel').textContent = '再按一次確定刪除'; delTimer = setTimeout(resetDel, 3000); return; }
+    var it = itemById(cur.editId);
+    if (it) {
+      S.items.splice(S.items.indexOf(it), 1);
+      pushOp({ op: 'del', itemId: it.id, t: it.t, sku: it.sku, lot: it.lot });
+    }
+    say('已刪除');
+    cur = null; qty = '';
+    persist(); renderCard(); renderList(); renderSync(); flush();
+  }
+
+  function flush() {
+    if (syncing || !S.store || !window.google || !google.script) return;
+    var batch = S.ops.slice(0, BATCH);
+    if (!batch.length) { syncFailed = false; renderSync(); return; }
+    syncing = true;
+    var body = { storeCode: S.store, ops: batch };
+    google.script.run
+      .withSuccessHandler(function (res) {
+        syncing = false;
+        if (!res || !res.ok) { syncFail(); return; }
+        syncFailed = false;
+        S.ops = S.ops.slice(batch.length);
+        batch.forEach(function (op) {
+          var total = (res.totals || {})[op.id], it = itemById(op.itemId);
+          if (total == null || !it) return;
+          if (!S.ops.some(function (o) { return o.itemId === it.id; })) it.qty = String(total);
+        });
+        if (res.missing && res.missing.length) say('有 ' + res.missing.length + ' 筆在試算表找不到，無法更新，請到試算表確認', true);
+        persist(); renderWait(); renderList(); renderSync();
+        if (pendingCount()) flush();
+      })
+      .withFailureHandler(function () { syncing = false; syncFail(); })
+      .webScanSync(body);
+    renderSync();
+  }
+  function syncFail() {
+    syncFailed = true; renderSync();
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(flush, 8000);
+  }
+  window.addEventListener('online', flush);
+
+  var burst = '', burstTimer = null, lastScanAt = 0;
+  var SHIFT_DIGIT = { Digit1: '!', Digit2: '@', Digit3: '#', Digit4: '$', Digit5: '%', Digit6: '^', Digit7: '&', Digit8: '*', Digit9: '(', Digit0: ')' };
+  var CODE_CH = { Minus: ['-', '_'], Equal: ['=', '+'], Slash: ['/', '?'], Period: ['.', '>'], Comma: [',', '<'], Semicolon: [';', ':'], Quote: ["'", '"'], Backslash: ['\\', '|'], BracketLeft: ['[', '{'], BracketRight: [']', '}'], Backquote: ['`', '~'], Space: [' ', ' '], NumpadSubtract: ['-', '-'], NumpadDivide: ['/', '/'], NumpadDecimal: ['.', '.'] };
+  function charOf(e) {
+    if (e.key && e.key.length === 1 && !e.isComposing) return e.key;
+    var c = e.code || '', m;
+    if ((m = c.match(/^Key([A-Z])$/))) return e.shiftKey ? m[1] : m[1].toLowerCase();
+    if ((m = c.match(/^Digit(\d)$/))) return e.shiftKey ? SHIFT_DIGIT[c] : m[1];
+    if ((m = c.match(/^Numpad(\d)$/))) return m[1];
+    if (CODE_CH[c]) return CODE_CH[c][e.shiftKey ? 1 : 0];
+    return '';
+  }
+  function isDigits(s) { return /^\d+$/.test(s); }
+  function onBurstIdle() {
+    var b = burst; burst = '';
+    if (!b) return;
+    if (isDigits(b)) { if (b.length >= SCAN_MIN_DIGITS) handleScan(b); else pushDigits(b); }
+    else if (b.trim().length >= 4) handleScan(b.trim());
+  }
+  function onEndKey() {
+    clearTimeout(burstTimer);
+    var b = burst; burst = '';
+    if (b) {
+      if (isDigits(b) && b.length < SCAN_MIN_DIGITS) { pushDigits(b); commit(false); }
+      else if (b.trim()) handleScan(b.trim());
+      return;
+    }
+    if (Date.now() - lastScanAt < 200) return;
+    if (cur) commit(false);
+  }
+  document.addEventListener('keydown', function (e) {
+    if (camOpen && e.key === 'Escape') { e.preventDefault(); closeCam(); return; }
+    if ($('modal').classList.contains('show')) { if (e.key === 'Escape') closeModal(); return; }
+    if ($('lotModal').classList.contains('show')) { if (e.key === 'Escape') closeLot(); return; }
+    if ($('storeScreen').classList.contains('show')) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); onEndKey(); return; }
+    if (e.key === 'Backspace') { e.preventDefault(); backspace(); return; }
+    if (e.key === 'Escape') { e.preventDefault(); skip(); return; }
+    var ch = charOf(e);
+    if (!ch) return;
+    e.preventDefault();
+    burst += ch;
+    clearTimeout(burstTimer);
+    burstTimer = setTimeout(onBurstIdle, isDigits(burst) ? DIGIT_IDLE_MS : TEXT_IDLE_MS);
+  }, true);
+  document.addEventListener('keyup', function (e) {
+    if ($('modal').classList.contains('show') || $('lotModal').classList.contains('show')) return;
+    if (e.key === ' ' || e.key === 'Enter') e.preventDefault();
+  }, true);
+  window.addEventListener('blur', function () { if (!$('storeScreen').classList.contains('show') && !$('modal').classList.contains('show') && !$('lotModal').classList.contains('show')) $('focusTip').classList.add('show'); });
+  window.addEventListener('focus', function () { $('focusTip').classList.remove('show'); });
+  document.addEventListener('pointerdown', function () { unlockAudio(); window.focus(); $('focusTip').classList.remove('show'); }, true);
+  document.addEventListener('mousedown', function (e) { if (e.target.closest('button')) e.preventDefault(); });
+
+  function resultRows(list) {
+    return list.slice(0, 60).map(function (p) {
+      return '<button type="button" data-sku="' + esc(normSku(p.sku)) + '"><div class="n">' + esc(p.name || p.sku) + '</div><div class="s mono">' + esc(p.sku) + (p.spec ? ' ・ ' + esc(p.spec) : '') + '</div></button>';
+    }).join('');
+  }
+  function searchProducts(q) {
+    var tokens = String(q).normalize('NFKC').toLowerCase().split(/\s+/).filter(Boolean);
+    if (!tokens.length) return [];
+    return products.filter(function (p) {
+      var hay = (p.name + ' ' + p.sku + ' ' + p.spec + ' ' + p.codes.join(' ')).toLowerCase();
+      return tokens.every(function (t) { return hay.indexOf(t) >= 0; });
+    });
+  }
+  function openSearch() {
+    $('searchInput').value = '';
+    $('results').innerHTML = '';
+    $('modal').classList.add('show');
+    $('searchInput').focus();
+  }
+  function closeModal() {
+    $('modal').classList.remove('show');
+    $('searchInput').blur();
+    window.focus();
+  }
+  function pickProduct(key) {
+    var p = bySku[key];
+    if (!p) return;
+    closeModal();
+    setCurrent(p, '', '');
+    say(''); beepOk();
+  }
+  $('searchInput').addEventListener('input', function () { $('results').innerHTML = resultRows(searchProducts(this.value)); });
+  $('searchInput').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    var list = searchProducts(this.value);
+    if (list.length === 1) pickProduct(normSku(list[0].sku));
+  });
+  $('results').addEventListener('click', function (e) { var b = e.target.closest('button[data-sku]'); if (b) pickProduct(b.getAttribute('data-sku')); });
+  $('btnModalClose').addEventListener('click', closeModal);
+
+  function openLot() {
+    $('lotInput').value = '';
+    $('lotModal').classList.add('show');
+    $('lotInput').focus();
+  }
+  function closeLot() {
+    $('lotModal').classList.remove('show');
+    $('lotInput').blur();
+    window.focus();
+  }
+  function saveLot() {
+    var v = $('lotInput').value.normalize('NFKC').trim();
+    if (!v || !cur) { closeLot(); return; }
+    cur.lot = v;
+    closeLot();
+    renderCard();
+  }
+  $('entryBody').addEventListener('click', function (e) { if (e.target.closest('#btnLot')) openLot(); });
+  $('lotInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); saveLot(); } });
+  $('btnLotSave').addEventListener('click', saveLot);
+  $('btnLotCancel').addEventListener('click', closeLot);
+
+  function renderStores() {
+    $('storeGrid').innerHTML = STORES.map(function (c) { return '<button type="button" data-store="' + c + '" class="' + (storePicked && c === S.store ? 'cur' : '') + '">' + c + '</button>'; }).join('');
+  }
+  function note(t, err) { $('loadNote').textContent = t || ''; $('loadNote').className = err ? 'err' : ''; }
+  function showStores() { renderStores(); renderStaff(); note(pendingCount() ? '還有 ' + pendingCount() + ' 筆待上傳，上傳完才能換地點' : ''); $('storeScreen').classList.add('show'); }
+  var staffLists = {}, staffErr = {}, staffLoading = {}, staffFresh = {}, storePicked = false;
+  function staffCodes(store) { var v = load('scanCount.staff.' + store, []); return Array.isArray(v) ? v : []; }
+  function staffNamesOf(store) {
+    var list = staffLists[store] || [];
+    return staffCodes(store).filter(function (c) { return list.some(function (p) { return p.code === c; }); });
+  }
+  function loadStaff(store) {
+    if (!store || staffLoading[store] || !window.google || !google.script) return;
+    staffLoading[store] = true; delete staffErr[store];
+    google.script.run
+      .withSuccessHandler(function (res) {
+        staffLoading[store] = false;
+        if (res && res.ok) { staffLists[store] = res.staff || []; save('scanCount.staffList.' + store, staffLists[store]); }
+        else if (!staffLists[store]) staffErr[store] = (res && res.msg) || '讀不到人員名單';
+        renderStaff();
+      })
+      .withFailureHandler(function (err) {
+        staffLoading[store] = false;
+        if (!staffLists[store]) staffErr[store] = '讀不到人員名單：' + (err && err.message ? err.message : err);
+        renderStaff();
+      })
+      .webStaffList(store);
+  }
+  function renderStaff() {
+    var store = storePicked ? S.store : '', grid = $('staffGrid');
+    $('staffWrap').hidden = !store;
+    if (!store) return;
+    if (!staffLists[store]) { var cached = load('scanCount.staffList.' + store, null); if (cached) staffLists[store] = cached; }
+    var list = staffLists[store];
+    if (staffErr[store] && !list) grid.innerHTML = '<div class="staff-note err">' + esc(staffErr[store]) + '</div><button type="button" data-retry="1">重試</button>';
+    else if (!list) { grid.innerHTML = '<div class="staff-note">讀取人員中…</div>'; }
+    else if (!list.length) grid.innerHTML = '<div class="staff-note">本店沒有人員</div>';
+    else {
+      var codes = staffCodes(store);
+      grid.innerHTML = list.map(function (p) { return '<button type="button" data-code="' + esc(p.code) + '" class="' + (codes.indexOf(p.code) >= 0 ? 'on' : '') + '"><b>' + esc(p.code) + '</b></button>'; }).join('');
+    }
+    $('btnStart').disabled = !staffNamesOf(store).length;
+    if (!staffLoading[store] && !staffFresh[store]) { staffFresh[store] = true; loadStaff(store); }
+  }
+  $('staffGrid').addEventListener('click', function (e) {
+    if (e.target.closest('[data-retry]')) { delete staffFresh[S.store]; renderStaff(); return; }
+    var b = e.target.closest('button[data-code]'); if (!b || !S.store) return;
+    var c = b.getAttribute('data-code'), codes = staffCodes(S.store), i = codes.indexOf(c);
+    if (i >= 0) codes.splice(i, 1); else codes.push(c);
+    save('scanCount.staff.' + S.store, codes);
+    renderStaff();
+  });
+  $('btnStart').addEventListener('click', function () {
+    if (!storePicked || !S.store) { note('請先選擇盤點地點', true); return; }
+    var names = staffNamesOf(S.store);
+    if (!names.length) { note('請先選擇盤點人員', true); return; }
+    S.staffNames = names; persist();
+    $('storeScreen').classList.remove('show');
+    window.focus(); renderAll(); flush();
+  });
+  $('storeGrid').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-store]'); if (!b) return;
+    var c = b.getAttribute('data-store');
+    if (c !== S.store) {
+      if (pendingCount()) { note('還有 ' + pendingCount() + ' 筆待上傳，上傳完才能換地點', true); flush(); return; }
+      S.items = []; S.staffNames = [];
+    }
+    S.store = c; storePicked = true; persist();
+    renderStores(); renderStaff(); note('');
+  });
+  $('btnNewRound').addEventListener('click', function () {
+    if (pendingCount()) { note('還有 ' + pendingCount() + ' 筆待上傳，上傳完才能清空', true); flush(); return; }
+    S.items = []; cur = null; qty = ''; lastMsg = { text: '', err: false };
+    persist(); renderAll(); note('畫面清單已清空');
+  });
+  $('btnStore').addEventListener('click', showStores);
+
+  $('pad').innerHTML = ['7', '8', '9', '4', '5', '6', '1', '2', '3'].map(function (d) { return '<button type="button" data-d="' + d + '">' + d + '</button>'; }).join('') +
+    '<button type="button" class="fn" data-fn="clear">清除</button><button type="button" data-d="0">0</button><button type="button" class="fn" data-fn="back" aria-label="退格">' + ICON.back + '</button>';
+  $('pad').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.getAttribute('data-d') != null) pushDigits(b.getAttribute('data-d'));
+    else if (b.getAttribute('data-fn') === 'back') backspace();
+    else { qty = ''; renderQty(); }
+  });
+  $('boxes').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-box]');
+    if (!b || !cur || cur.editId) return;
+    qty = b.getAttribute('data-box');
+    commit(false, b.getAttribute('data-label'));
+  });
+  $('btnOk').addEventListener('click', function () { commit(false); });
+  $('btnSkip').addEventListener('click', skip);
+  $('btnDel').addEventListener('click', deleteCurrent);
+  $('btnSearch').addEventListener('click', function () { openSearch(); });
+  $('btnModeEach').addEventListener('click', function () { setMode('each'); });
+  $('btnModeCont').addEventListener('click', function () { setMode('cont'); });
+  $('listWrap').addEventListener('click', function (e) { var b = e.target.closest('button[data-id]'); if (b) startEdit(Number(b.getAttribute('data-id'))); });
+
+  var CAM_REPEAT_MS = 2500, CAM_GONE_FRAMES = 3;
+  var camOpen = false, camReader = null, camDevices = [], camIdx = -1, camLast = '', camLastAt = 0, camMiss = 0, camGen = 0, camTimer = null;
+  var ZXOPT = { formats: ['QRCode', 'DataMatrix'], tryHarder: true, tryRotate: true, tryInvert: true, tryDownscale: true, maxNumberOfSymbols: 1 };
+  function firstText(r) { return r && r.length && r[0].text ? String(r[0].text) : ''; }
+  function stopCamReader() {
+    camGen++; clearTimeout(camTimer);
+    if (camReader) { try { camReader.reset(); } catch (e) {} camReader = null; }
+    var v = $('camVideo');
+    if (v && v.srcObject) { try { v.srcObject.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} v.srcObject = null; }
+  }
+  function camVideoConstraints() {
+    var v = { width: { ideal: 1920 }, height: { ideal: 1080 }, advanced: [{ focusMode: 'continuous' }] };
+    if (camIdx >= 0 && camDevices[camIdx]) v.deviceId = { exact: camDevices[camIdx].deviceId }; else v.facingMode = { ideal: 'environment' };
+    return v;
+  }
+  function frameData(v) {
+    var w = v.videoWidth, h = v.videoHeight, s = Math.round(Math.min(w, h) * 0.8), k = Math.min(1, 1100 / s);
+    var c = document.createElement('canvas'); c.width = c.height = Math.round(s * k);
+    var ctx = c.getContext('2d'); ctx.drawImage(v, (w - s) / 2, (h - s) / 2, s, s, 0, 0, c.width, c.height);
+    return ctx.getImageData(0, 0, c.width, c.height);
+  }
+  function startWasmCam() {
+    stopCamReader();
+    var gen = camGen;
+    navigator.mediaDevices.getUserMedia({ audio: false, video: camVideoConstraints() }).then(function (stream) {
+      if (!camOpen || gen !== camGen) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+      var v = $('camVideo'); v.srcObject = stream;
+      try { var pp = v.play(); if (pp && pp.catch) pp.catch(function () {}); } catch (e) {}
+      if (!camDevices.length && navigator.mediaDevices.enumerateDevices) {
+        navigator.mediaDevices.enumerateDevices().then(function (d) {
+          camDevices = (d || []).filter(function (x) { return x.kind === 'videoinput'; });
+          $('btnCamFlip').style.display = camDevices.length > 1 ? '' : 'none';
+        }).catch(function () {});
+      }
+      loop();
+    }).catch(function (err) {
+      if (gen !== camGen) return;
+      closeCam(); say('無法開啟相機，請改用「拍照解析」：' + (err && err.message ? err.message : err), true);
+    });
+    function loop() {
+      if (!camOpen || gen !== camGen) return;
+      var v = $('camVideo');
+      if (v.readyState < 2 || !v.videoWidth) { camTimer = setTimeout(loop, 150); return; }
+      var data;
+      try { data = frameData(v); } catch (e) { camTimer = setTimeout(loop, 300); return; }
+      ZXingWASM.readBarcodesFromImageData(data, ZXOPT).then(function (r) {
+        if (!camOpen || gen !== camGen) return;
+        var t = firstText(r);
+        if (!t) { if (++camMiss >= CAM_GONE_FRAMES) camLast = ''; }
+        else { camMiss = 0; onCamResult(t); }
+        if (camOpen && gen === camGen) camTimer = setTimeout(loop, 120);
+      }).catch(function () { if (camOpen && gen === camGen) camTimer = setTimeout(loop, 300); });
+    }
+  }
+  function startCam() {
+    if (window.ZXingWASM && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) { startWasmCam(); return; }
+    stopCamReader();
+    var hints = new Map();
+    try { hints.set(ZXing.DecodeHintType.TRY_HARDER, true); } catch (e) {}
+    try { hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.QR_CODE, ZXing.BarcodeFormat.DATA_MATRIX]); } catch (e) {}
+    camReader = new ZXing.BrowserMultiFormatReader(hints, 200);
+    var p =camReader.decodeFromConstraints({ audio: false, video: camVideoConstraints() }, $('camVideo'), function (result) {
+      if (!camOpen) return;
+      if (!result) { if (++camMiss >= CAM_GONE_FRAMES) camLast = ''; return; }
+      camMiss = 0;
+      onCamResult(result.getText ? result.getText() : result.text);
+    });
+    if (p && p.catch) p.catch(function (err) { closeCam(); say('無法開啟相機：' + (err && err.message ? err.message : err), true); });
+    if (!camDevices.length && camReader.listVideoInputDevices) {
+      camReader.listVideoInputDevices().then(function (d) {
+        camDevices = d || [];
+        $('btnCamFlip').style.display = camDevices.length > 1 ? '' : 'none';
+      }).catch(function () {});
+    }
+  }
+  function openCam() {
+    if (!S.store) return;
+    if (!window.ZXingWASM && (!window.ZXing || !ZXing.BrowserMultiFormatReader)) { say('相機掃描元件載入失敗，請重新整理', true); return; }
+    unlockAudio();
+    camOpen = true; camLast = ''; camLastAt = 0; camMiss = 0;
+    $('camHint').textContent = isCont() ? '連續刷：對準 QR Code 就 +1，刷完按「完成」' : '對準 QR Code，掃到會自動帶入';
+    $('camLast').textContent = '';
+    $('cam').classList.add('show');
+    startCam();
+  }
+  function closeCam() {
+    camOpen = false;
+    stopCamReader();
+    $('cam').classList.remove('show');
+    window.focus();
+  }
+  function onCamResult(text) {
+    text = String(text || '').trim();
+    if (!text) return;
+    var now = Date.now();
+    if (text === camLast && now - camLastAt < CAM_REPEAT_MS) return;
+    camLast = text; camLastAt = now;
+    if (!isCont()) closeCam();
+    handleScan(text);
+    if (camOpen) $('camLast').textContent = lastMsg.text;
+  }
+  function loadImg(file) {
+    return new Promise(function (ok, no) {
+      var img = new Image();
+      img.onload = function () { ok(img); };
+      img.onerror = function () { no(new Error('照片讀取失敗，請再拍一次')); };
+      img.src = URL.createObjectURL(file);
+    });
+  }
+  function cropData(img, x, y, s, max) {
+    var sw = img.naturalWidth * s, sh = img.naturalHeight * s, k = Math.min(2, max / Math.max(sw, sh));
+    var w = Math.round(sw * k), h = Math.round(sh * k), c = document.createElement('canvas'); c.width = w; c.height = h;
+    var ctx = c.getContext('2d'); ctx.drawImage(img, img.naturalWidth * x, img.naturalHeight * y, sw, sh, 0, 0, w, h);
+    return ctx.getImageData(0, 0, w, h);
+  }
+  function scanFile(file) {
+    if (!window.ZXingWASM) return Promise.reject(new Error('辨識元件沒有載入，請確認網路後重新整理'));
+    return ZXingWASM.readBarcodesFromImageFile(file, ZXOPT).then(firstText).then(function (t) {
+      if (t) return t;
+      return loadImg(file).then(function (img) {
+        var crops = [[.25, .25, .5], [.15, .15, .7], [0, 0, .5], [.5, 0, .5], [0, .5, .5], [.5, .5, .5]], i = 0;
+        function next() {
+          if (i >= crops.length) { URL.revokeObjectURL(img.src); return ''; }
+          var c = crops[i++];
+          say('辨識中（局部放大 ' + i + '/' + crops.length + '）');
+          return ZXingWASM.readBarcodesFromImageData(cropData(img, c[0], c[1], c[2], 1600), ZXOPT).then(firstText).then(function (t) {
+            if (t) { URL.revokeObjectURL(img.src); return t; }
+            return next();
+          });
+        }
+        return next();
+      });
+    });
+  }
+  var shotBusy = false;
+  function openShot() {
+    if (!S.store || shotBusy) return;
+    if (camOpen) closeCam();
+    unlockAudio();
+    $('fShot').click();
+  }
+  $('fShot').addEventListener('change', function () {
+    var file = this.files && this.files[0]; this.value = '';
+    window.focus();
+    if (!file) return;
+    shotBusy = true;
+    say('辨識中…');
+    scanFile(file).then(function (t) {
+      shotBusy = false;
+      t = String(t || '').trim();
+      if (!t) { say('照片辨識不到：請靠近讓碼約佔畫面四分之一、對焦、避開反光再拍一次，或用「手動查品項」', true); return; }
+      say('');
+      handleScan(t);
+    }).catch(function (e) { shotBusy = false; say((e && e.message) || String(e), true); });
+  });
+  $('btnShot').addEventListener('click', openShot);
+  $('btnCamShot').addEventListener('click', openShot);
+  $('btnCam').addEventListener('click', openCam);
+  $('btnCamClose').addEventListener('click', closeCam);
+  $('btnCamFlip').addEventListener('click', function () {
+    if (camDevices.length < 2) return;
+    camIdx = (camIdx + 1) % camDevices.length;
+    startCam();
+  });
+
+  function init() {
+    S.mode = 'each';
+    if (S.date !== today()) {
+      S.items = [];
+      S.date = today(); persist();
+    }
+    S.items.forEach(function (i) { if (i.t > lastT) lastT = i.t; });
+    S.ops.forEach(function (o) { if (o.id > lastT) lastT = o.id; });
+    var old = load(KEY_OLD_SESSION, null);
+    if (old) {
+      if (!S.store && old.store) S.store = old.store;
+      (old.items || []).forEach(function (i) { if (i.state === 'new') addRecord(i, i.qty); });
+      try { localStorage.removeItem(KEY_OLD_SESSION); } catch (e) {}
+      persist();
+    }
+    var cached = load(KEY_PRODUCTS, null);
+    if (cached) setProducts(cached);
+    showStores();
+    renderAll();
+    note(cached ? '' : '正在載入商品主檔…');
+    if (!window.google || !google.script) { note('無法連線到盤點系統', true); return; }
+    google.script.run
+      .withSuccessHandler(function (res) {
+        if (res && res.ok && res.products && res.products.length) {
+          setProducts(res.products); save(KEY_PRODUCTS, res.products);
+          note(pendingCount() ? '有 ' + pendingCount() + ' 筆未上傳的紀錄，將自動補傳' : '商品主檔已載入 ' + products.length + ' 項');
+        } else if (!cached) note('讀不到商品主檔，請重新整理', true);
+        flush();
+      })
+      .withFailureHandler(function () {
+        if (!cached) note('商品主檔載入失敗，請檢查網路後重新整理', true);
+        else note('目前離線，使用上次的商品主檔；紀錄會存在本機，連線後補傳', true);
+      })
+      .webScanInit();
+  }
+  init();
+})();
+</script>
+</body>
+</html>
