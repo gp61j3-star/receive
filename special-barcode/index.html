@@ -12,14 +12,26 @@
   :root { --ink:#1f2328; --sub:#6b7280; --line:#e5e7eb; --bg:#f7f7f5; --card:#fff; --accent:#8b1e1e; }
   * { box-sizing:border-box; }
   html, body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif; font-size:15px; line-height:1.6; }
-  header { position:sticky; top:0; z-index:10; background:#fff; border-bottom:1px solid var(--line); padding:12px 16px; }
-  .bar { max-width:760px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; gap:12px; }
-  h1 { margin:0; font-size:18px; font-weight:700; }
-  .left, .right { display:flex; align-items:center; gap:10px; }
-  #back { display:flex; align-items:center; gap:2px; font-size:14px; color:var(--sub); text-decoration:none; padding:4px 6px 4px 0; }
-  #back svg, #btnSet svg { width:18px; height:18px; }
-  #btnSet { display:flex; align-items:center; gap:4px; padding:6px 10px; font-size:14px; }
-  #status { font-size:13px; color:var(--sub); }
+  header { position:sticky; top:0; z-index:10; background:#1B305C; color:#fff; padding:10px 18px; }
+  .bar { display:flex; align-items:center; justify-content:space-between; gap:18px; }
+  h1 { margin:0; font-size:22px; font-weight:700; letter-spacing:.08em; }
+  .left, .right { display:flex; align-items:center; gap:18px; }
+  .home { display:flex; align-items:center; gap:2px; min-height:48px; padding:6px 8px 6px 0; color:rgba(255,255,255,.85); font-size:18px; font-weight:600; text-decoration:none; }
+  .home svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .home:active { color:#fff; }
+  #btnSet svg { width:20px; height:20px; }
+  #btnSet { display:flex; align-items:center; gap:6px; min-height:48px; padding:6px 14px; border:1px solid rgba(255,255,255,.45); border-radius:14px; background:transparent; color:#fff; font-size:18px; font-weight:600; }
+  #btnSet:active { background:rgba(255,255,255,.15); }
+  #status { font-size:15px; color:rgba(255,255,255,.85); }
+  @media (max-width:700px), (max-height:520px) {
+    header { padding:8px 10px; }
+    .bar, .left, .right { gap:10px; }
+    h1 { font-size:17px; letter-spacing:.04em; }
+    .home { min-height:36px; font-size:15px; }
+    .home svg { width:18px; height:18px; }
+    #btnSet { min-height:36px; padding:2px 10px; font-size:14px; border-radius:10px; }
+    #status { font-size:12px; }
+  }
   .modal { position:fixed; inset:0; z-index:60; background:rgba(20,24,30,.45); display:none; align-items:flex-start; justify-content:center; padding:4vh 10px; }
   .modal.show { display:flex; }
   .sheet { width:min(560px,100%); background:#fff; border-radius:8px; overflow:hidden; }
@@ -74,19 +86,19 @@
   #printArea { display:none; }
   @media print {
     @page { size:A4; margin:12mm; }
-    body { background:#fff; }
+    html, body { background:#fff !important; }
     html { zoom:1 !important; }
     header, main, #cam, .modal { display:none !important; }
-    #printArea { display:grid; grid-template-columns:repeat(3, 1fr); column-gap:15mm; row-gap:15mm; }
-    .pc { break-inside:avoid; text-align:center; padding:2mm 0; }
-    .pc .nm { font-size:8pt; margin-bottom:1mm; }
-    .pc svg { width:44mm; max-width:100%; height:auto; }
+    #printArea { display:flex; flex-wrap:wrap; align-items:flex-start; gap:8mm 10mm; }
+    .pc { break-inside:avoid; text-align:center; }
+    .pc .nm { font-size:6.5pt; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .pc svg { display:block; }
   }
 </style>
 </head>
 <body>
 <header><div class="bar">
-  <div class="left"><a id="back" href="../inventory/" target="_top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>盤點</a><h1>特價條碼</h1></div>
+  <div class="left"><a id="btnHome" class="home" href="../inventory/index.html" target="_top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>盤點</a><h1>特價條碼</h1></div>
   <div class="right"><span id="status">讀取清冊中…</span><button id="btnSet" type="button" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>設定</button></div>
 </div></header>
 <div id="setModal" class="modal">
@@ -231,6 +243,19 @@
     return svg;
   }
 
+  var MM_PER_UNIT = 0.125;
+  function printSvg(code) {
+    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    try {
+      JsBarcode(svg, code, { format: 'CODE128', width: 2, height: 64, margin: 20, marginTop: 2, marginBottom: 2, fontSize: 18, textMargin: 2, font: 'monospace', background: '#ffffff', lineColor: '#000000' });
+    } catch (e) { return null; }
+    var w = parseFloat(svg.getAttribute('width')), h = parseFloat(svg.getAttribute('height'));
+    if (!svg.getAttribute('viewBox')) svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+    svg.setAttribute('width', (w * MM_PER_UNIT).toFixed(2) + 'mm');
+    svg.setAttribute('height', (h * MM_PER_UNIT).toFixed(2) + 'mm');
+    return svg;
+  }
+
   function render() {
     var box = $('list');
     box.innerHTML = '';
@@ -366,8 +391,8 @@
         var c = document.createElement('div');
         c.className = 'pc';
         c.innerHTML = '<div class="nm">' + esc(it.name) + '</div>';
-        var svg = barcodeSvg(it.code);
-        if (svg) c.appendChild(svg);
+        var svg = printSvg(it.code);
+        if (svg) { c.style.width = svg.getAttribute('width'); c.appendChild(svg); }
         area.appendChild(c);
       }
     });
