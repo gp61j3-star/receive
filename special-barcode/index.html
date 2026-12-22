@@ -97,7 +97,8 @@
 <script>
 (function () {
   var LIST_KEY = 'sb.list.v1', CAT_KEY = 'sb.catalog.v1';
-  var idx = null, list = [], msgTimer = null;
+  var idx = null, list = [], msgTimer = null, loadErr = '';
+  function notReady() { say(loadErr ? '清冊讀取失敗：' + loadErr : '清冊還在讀取，請稍候', true); }
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   var touch = 'ontouchstart' in window;
@@ -167,7 +168,7 @@
   }
 
   function submit(raw) {
-    if (!idx) { say('清冊還在讀取，請稍候', true); return; }
+    if (!idx) { notReady(); return; }
     var v = String(raw || '').trim();
     if (!v) return;
     var r = SB.resolve(idx, v);
@@ -219,7 +220,7 @@
   }, true);
 
   $('btnAll').addEventListener('click', function () {
-    if (!idx) { say('清冊還在讀取，請稍候', true); return; }
+    if (!idx) { notReady(); return; }
     var all = SB.allSpecials(idx), added = 0;
     all.forEach(function (it) {
       for (var i = 0; i < list.length; i++) if (list[i].code === it.code) return;
@@ -303,7 +304,7 @@
     if (t === camLast && now - camLastAt < 2500) { camLastAt = now; return; }
     camLast = t; camLastAt = now;
     if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) {}
-    var r = idx ? SB.resolve(idx, t) : { ok: false, msg: '清冊還在讀取，請稍候' };
+    var r = idx ? SB.resolve(idx, t) : { ok: false, msg: loadErr ? '清冊讀取失敗：' + loadErr : '清冊還在讀取，請稍候' };
     if (r.ok) { addItem(r.item); $('camHint').textContent = '已加入：' + r.item.name + '（' + r.item.code + '）'; }
     else { say(r.msg, true); $('camHint').textContent = r.msg; }
   }
@@ -326,16 +327,25 @@
   loadList();
   render();
   try { var cached = JSON.parse(localStorage.getItem(CAT_KEY) || 'null'); if (Array.isArray(cached) && cached.length) useCatalog(cached, false); } catch (e) {}
-  google.script.run
-    .withSuccessHandler(function (rows) {
-      try { localStorage.setItem(CAT_KEY, JSON.stringify(rows)); } catch (e) {}
-      useCatalog(rows, true);
-    })
-    .withFailureHandler(function (err) {
-      $('status').textContent = idx ? '離線中，使用上次的清冊' : '清冊讀取失敗';
-      say((err && err.message) || '清冊讀取失敗', true);
-    })
-    .webSpecialCatalog();
+  function fetchCatalog() {
+    loadErr = '';
+    if (!idx) $('status').textContent = '讀取清冊中…';
+    google.script.run
+      .withSuccessHandler(function (rows) {
+        if (!Array.isArray(rows)) { loadErr = '後台回傳格式不對'; $('status').textContent = '清冊讀取失敗（點此重試）'; notReady(); return; }
+        try { localStorage.setItem(CAT_KEY, JSON.stringify(rows)); } catch (e) {}
+        useCatalog(rows, true);
+      })
+      .withFailureHandler(function (err) {
+        loadErr = (err && err.message) || String(err || '未知錯誤');
+        $('status').textContent = idx ? '離線中，使用上次的清冊' : '清冊讀取失敗（點此重試）';
+        notReady();
+      })
+      .webSpecialCatalog();
+  }
+  $('status').style.cursor = 'pointer';
+  $('status').addEventListener('click', function () { if (!idx || loadErr) fetchCatalog(); });
+  fetchCatalog();
   refocus();
 })();
 </script>
