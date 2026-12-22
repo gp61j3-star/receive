@@ -8,30 +8,28 @@
 <script src="logic.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/zxing-wasm@2.2.4/dist/iife/reader/index.js"></script>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;600;700&family=Noto+Serif+TC:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
   :root { --brand:#1B305C; --brand-dark:#111E3D; --brand-light:#F3F7FA; --ink:#1E293B; --sub:#64748B; --line:#E2E8F0; --bg:#F8FAFC; --card:#fff; --accent:#BE123C; }
   * { box-sizing:border-box; }
   html, body { margin:0; background:var(--bg); color:var(--ink); font-family:"Noto Sans TC",system-ui,-apple-system,"Microsoft JhengHei",sans-serif; font-size:15px; line-height:1.6; }
-  header { position:sticky; top:0; z-index:10; background:var(--brand); color:#fff; padding:10px 16px; }
-  .bar { max-width:728px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; gap:18px; }
-  h1 { margin:0; font-size:22px; font-weight:700; letter-spacing:.08em; }
-  .left, .right { display:flex; align-items:center; gap:18px; }
-  .home { display:flex; align-items:center; gap:2px; min-height:48px; padding:6px 8px 6px 0; color:rgba(255,255,255,.85); font-size:18px; font-weight:600; text-decoration:none; }
-  .home svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
-  .home:active { color:#fff; }
-  #btnSet svg { width:20px; height:20px; }
-  #btnSet { display:flex; align-items:center; gap:6px; min-height:48px; padding:6px 14px; border:1px solid rgba(255,255,255,.45); border-radius:14px; background:transparent; color:#fff; font-size:18px; font-weight:600; }
-  #btnSet:active { background:rgba(255,255,255,.15); }
-  #status { font-size:15px; color:rgba(255,255,255,.85); }
-  @media (max-width:700px), (max-height:520px) {
-    header { padding:8px 16px; }
-    .bar, .left, .right { gap:10px; }
-    h1 { font-size:17px; letter-spacing:.04em; }
-    .home { min-height:36px; font-size:15px; }
-    .home svg { width:18px; height:18px; }
-    #btnSet { min-height:36px; padding:2px 10px; font-size:14px; border-radius:10px; }
-    #status { font-size:12px; }
+  body { padding:12px 12px 48px; }
+  .wrap { max-width:760px; margin:0 auto; }
+  header { position:sticky; top:8px; z-index:10; background:rgba(255,255,255,.9); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); border:1px solid rgba(226,232,240,.8); border-radius:16px; box-shadow:0 1px 2px rgba(15,23,42,.05); padding:16px; margin-bottom:24px; }
+  .bar { position:relative; display:flex; flex-direction:column; align-items:center; text-align:center; }
+  h1 { margin:0; font-family:"Noto Serif TC",serif; font-size:24px; font-weight:900; line-height:1.3; letter-spacing:.1em; color:var(--brand); }
+  .en { margin-top:2px; font-size:11px; font-weight:500; letter-spacing:.2em; text-transform:uppercase; color:#94A3B8; }
+  #status { margin-top:6px; font-size:12px; font-weight:600; color:var(--sub); }
+  .home { position:absolute; left:0; top:50%; transform:translateY(-50%); display:flex; align-items:center; gap:2px; padding:8px 8px 8px 0; color:var(--sub); font-size:14px; font-weight:700; text-decoration:none; }
+  .home svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+  .home:hover, .home:active { color:var(--brand); }
+  #btnSet { position:absolute; right:0; top:50%; transform:translateY(-50%); display:flex; align-items:center; gap:4px; padding:8px 12px; font-size:12px; border-radius:10px; }
+  #btnSet svg { width:16px; height:16px; }
+  h2 { margin:0 0 16px; padding-bottom:12px; border-bottom:1px solid #F1F5F9; font-size:16px; font-weight:700; color:var(--brand); }
+  @media (min-width:768px) {
+    body { padding:24px 24px 64px; }
+    header { padding:16px 24px; }
+    .panel { padding:24px !important; }
   }
   .modal { position:fixed; inset:0; z-index:60; background:rgba(20,24,30,.45); display:none; align-items:flex-start; justify-content:center; padding:4vh 10px; }
   .modal.show { display:flex; }
@@ -45,7 +43,7 @@
   .zooms button.on, .snds button.on { background:var(--brand); border-color:var(--brand); color:#fff; }
   .sheet-f { display:flex; justify-content:flex-end; padding:12px 16px; margin-top:10px; border-top:1px solid var(--line); }
   .sheet-f button { padding:10px 22px; font-size:15px; background:var(--brand); border-color:var(--brand); color:#fff; }
-  main { max-width:760px; margin:0 auto; padding:16px; }
+  main { display:grid; gap:24px; }
   .panel { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; box-shadow:0 1px 2px rgba(15,23,42,.05); }
   .row { display:flex; gap:8px; }
   input[type=text] { flex:1; min-width:0; font:inherit; font-size:16px; padding:10px 12px; border:1px solid #CBD5E1; border-radius:8px; background:#fff; color:var(--ink); }
@@ -59,7 +57,7 @@
   button.danger:hover, button.danger:active { background:#FFF1F2; }
   .tools { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
   .tools .sp { flex:1; }
-  #msg { display:none; margin-top:12px; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--brand-light); color:var(--brand); font-size:13px; font-weight:600; }
+  #msg { display:none; margin-top:12px; padding:12px 14px; border:1px solid #A7F3D0; border-radius:12px; background:#ECFDF5; color:#059669; font-size:13px; font-weight:600; }
   #msg.err { border-color:#FECACA; background:#FFF1F2; color:var(--accent); }
   #msg.show { display:block; }
   #results { margin-top:10px; border:1px solid var(--line); border-radius:12px; overflow:hidden; display:none; }
@@ -67,13 +65,13 @@
   #results button { display:flex; width:100%; justify-content:space-between; gap:12px; border:0; border-bottom:1px solid var(--line); border-radius:0; text-align:left; padding:10px 12px; }
   #results button:last-child { border-bottom:0; }
   #results .c { color:var(--sub); font-size:13px; font-variant-numeric:tabular-nums; }
-  .listhead { display:flex; justify-content:space-between; align-items:baseline; margin:24px 2px 10px; }
   #results button { color:var(--ink); font-weight:600; font-size:14px; }
-  .listhead b { font-size:15px; color:var(--brand); }
-  .listhead span { font-size:13px; color:var(--sub); }
-  #list { display:flex; flex-direction:column; gap:16px; }
-  .empty { text-align:center; color:var(--sub); padding:40px 16px; background:var(--card); border:1px dashed #CBD5E1; border-radius:16px; font-size:14px; }
-  .item { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:24px 16px; box-shadow:0 1px 2px rgba(15,23,42,.05); }
+  .listhead { display:flex; justify-content:space-between; align-items:baseline; margin:0 0 16px; padding-bottom:12px; border-bottom:1px solid #F1F5F9; }
+  .listhead h2 { margin:0; padding:0; border:0; }
+  .listhead span { font-size:12px; font-weight:600; color:var(--sub); }
+  #list { display:flex; flex-direction:column; gap:12px; }
+  .empty { text-align:center; color:#94A3B8; padding:28px 12px; font-size:13px; }
+  .item { background:#fff; border:1px solid var(--line); border-radius:14px; padding:20px 16px 14px; }
   .item .top { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:8px; }
   .item .nm { font-weight:600; }
   .item .no { color:var(--sub); font-size:13px; }
@@ -91,7 +89,7 @@
   #printArea { display:none; }
   @media print {
     @page { size:A4; margin:12mm; }
-    html, body { background:#fff !important; }
+    html, body { background:#fff !important; padding:0 !important; }
     html { zoom:1 !important; }
     header, main, #cam, .modal { display:none !important; }
     #printArea { display:flex; flex-wrap:wrap; align-items:flex-start; gap:8mm 10mm; }
@@ -102,9 +100,11 @@
 </style>
 </head>
 <body>
+<div class="wrap">
 <header><div class="bar">
-  <div class="left"><a id="btnHome" class="home" href="../inventory/index.html" target="_top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>盤點</a><h1>特價條碼</h1></div>
-  <div class="right"><span id="status">讀取清冊中…</span><button id="btnSet" type="button" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>設定</button></div>
+  <a id="btnHome" class="home" href="../inventory/index.html" target="_top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>盤點</a>
+  <h1>特價條碼</h1><div class="en">Special Price Barcode</div><span id="status">讀取清冊中…</span>
+  <button id="btnSet" type="button" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>設定</button>
 </div></header>
 <div id="setModal" class="modal">
   <div class="sheet">
@@ -122,7 +122,8 @@
   </div>
 </div>
 <main>
-  <div class="panel">
+  <section class="panel">
+    <h2>加入品項</h2>
     <div class="row">
       <input type="text" id="q" placeholder="掃描條碼，或輸入代號／關鍵字（例：甜橙）" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
       <button type="button" class="primary" id="btnGo">加入</button>
@@ -136,10 +137,13 @@
       <button type="button" id="btnPrint">列印</button>
       <button type="button" class="danger" id="btnClear">清空</button>
     </div>
-  </div>
-  <div class="listhead"><b>清單</b><span id="count"></span></div>
-  <div id="list"></div>
+  </section>
+  <section class="panel">
+    <div class="listhead"><h2>清單</h2><span id="count"></span></div>
+    <div id="list"></div>
+  </section>
 </main>
+</div>
 <div id="cam">
   <video id="camVideo" playsinline muted></video>
   <div class="guide"></div>
