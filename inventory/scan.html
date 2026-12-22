@@ -137,12 +137,13 @@
   #focusTip.show { display:flex; }
   #focusTip div { background:var(--warn); color:#fff; font-size:24px; font-weight:700; padding:16px 30px; border-radius:14px; }
 
-  .home { display:flex; align-items:center; gap:6px; min-height:48px; padding:6px 14px; border:1px solid rgba(255,255,255,.45); border-radius:14px; color:#fff; font-size:18px; font-weight:600; text-decoration:none; }
+  .home { display:flex; align-items:center; gap:2px; min-height:48px; padding:6px 8px 6px 0; color:rgba(255,255,255,.85); font-size:18px; font-weight:600; text-decoration:none; }
+  .home svg, .home-link svg { width:22px; height:22px; stroke-width:2; }
   .home[hidden] { display:none; }
-  .home-link { display:inline-flex; align-items:center; min-height:44px; margin-bottom:12px; padding:6px 16px; border:1px solid var(--brand); border-radius:12px; color:var(--brand); background:#fff; font-size:17px; font-weight:600; text-decoration:none; }
+  .home-link { display:inline-flex; align-items:center; gap:2px; min-height:44px; margin-bottom:12px; padding:6px 8px 6px 0; color:var(--muted); font-size:17px; font-weight:600; text-decoration:none; }
   .home-link[hidden] { display:none; }
-  .home-link:active { background:#EEF2F7; }
-  .home:active { background:rgba(255,255,255,.15); }
+  .home-link:active { color:var(--brand); }
+  .home:active { color:#fff; }
 
   #cam { position:fixed; inset:0; z-index:50; display:none; flex-direction:column; background:#0F172A; }
   #cam.show { display:flex; }
@@ -168,7 +169,8 @@
   @media (max-width:700px), (max-height:520px) {
     header { flex-wrap:wrap; gap:6px 10px; padding:8px 10px; }
     header h1 { font-size:17px; letter-spacing:.04em; }
-    .home { min-height:36px; padding:2px 10px; font-size:14px; border-radius:10px; }
+    .home { min-height:36px; font-size:15px; }
+    .home svg { width:18px; height:18px; }
     #btnStore { min-height:36px; padding:2px 12px; font-size:17px; border-radius:10px; }
     #stats { font-size:13px; }
     #stats b { font-size:17px; }
@@ -276,7 +278,7 @@
 <body>
 <div id="app">
   <header>
-    <a id="btnHome" class="home" href="index.html" target="_top">返回盤點主頁</a>
+    <a id="btnHome" class="home" href="index.html" target="_top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>盤點</a>
     <h1>批號盤點</h1>
     <button id="btnStore" type="button">選擇地點</button>
     <div id="stats">品項 <b id="statItems">0</b> ・ 總數 <b id="statTotal">0</b></div>
@@ -327,7 +329,7 @@
 
 <div id="storeScreen" class="screen">
   <div class="store-box">
-    <a id="btnHome2" class="home-link" href="index.html" target="_top">← 返回盤點主頁</a>
+    <a id="btnHome2" class="home-link" href="index.html" target="_top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>盤點</a>
     <h2>選擇盤點地點</h2>
     <p>選地點與盤點人員後按「開始盤點」。掃描槍請設定為鍵盤輸入模式。</p>
     <div id="storeGrid"></div>
