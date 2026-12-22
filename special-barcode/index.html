@@ -5,6 +5,7 @@
 <meta id="vp" name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>特價條碼</title>
 <script src="../inventory/api.js"></script>
+<script src="../inventory/settings.js"></script>
 <script src="logic.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/zxing-wasm@2.2.4/dist/iife/reader/index.js"></script>
@@ -23,26 +24,12 @@
   .home { position:absolute; left:0; top:50%; transform:translateY(-50%); display:flex; align-items:center; gap:2px; padding:8px 8px 8px 0; color:var(--sub); font-size:14px; font-weight:700; text-decoration:none; }
   .home svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
   .home:hover, .home:active { color:var(--brand); }
-  #btnSet { position:absolute; right:0; top:50%; transform:translateY(-50%); display:flex; align-items:center; gap:4px; padding:8px 12px; font-size:12px; border-radius:10px; }
-  #btnSet svg { width:16px; height:16px; }
   h2 { margin:0 0 16px; padding-bottom:12px; border-bottom:1px solid #F1F5F9; font-size:16px; font-weight:700; color:var(--brand); }
   @media (min-width:768px) {
     body { padding:24px 24px 64px; }
     header { padding:16px 24px; }
     .panel { padding:24px !important; }
   }
-  .modal { position:fixed; inset:0; z-index:60; background:rgba(20,24,30,.45); display:none; align-items:flex-start; justify-content:center; padding:4vh 10px; }
-  .modal.show { display:flex; }
-  .sheet { width:min(560px,100%); background:#fff; border-radius:16px; overflow:hidden; box-shadow:0 10px 30px rgba(15,23,42,.18); }
-  .sheet-h { padding:14px 16px 4px; }
-  .sheet-h h3 { margin:0; font-size:18px; color:var(--brand); }
-  .set-l { margin:12px 16px 0; font-size:14px; color:var(--sub); }
-  .zooms, .snds { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; padding:10px 16px 6px; }
-  .zooms button { min-height:50px; font-size:16px; font-weight:700; font-variant-numeric:tabular-nums; padding:0; }
-  .snds button { min-height:46px; font-size:15px; font-weight:700; padding:0; }
-  .zooms button.on, .snds button.on { background:var(--brand); border-color:var(--brand); color:#fff; }
-  .sheet-f { display:flex; justify-content:flex-end; padding:12px 16px; margin-top:10px; border-top:1px solid var(--line); }
-  .sheet-f button { padding:10px 22px; font-size:15px; background:var(--brand); border-color:var(--brand); color:#fff; }
   main { display:grid; gap:24px; }
   .panel { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; box-shadow:0 1px 2px rgba(15,23,42,.05); }
   .row { display:flex; gap:8px; }
@@ -104,23 +91,7 @@
 <header><div class="bar">
   <a id="btnHome" class="home" href="../inventory/index.html" target="_top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>盤點</a>
   <h1>特價條碼</h1><div class="en">Special Price Barcode</div><span id="status">讀取清冊中…</span>
-  <button id="btnSet" type="button" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>設定</button>
 </div></header>
-<div id="setModal" class="modal">
-  <div class="sheet">
-    <div class="sheet-h"><h3>設定</h3></div>
-    <p class="set-l">畫面大小</p>
-    <div class="zooms">
-      <button type="button" data-z="0.7">70%</button><button type="button" data-z="0.8">80%</button><button type="button" data-z="0.9">90%</button><button type="button" data-z="1">100%</button><button type="button" data-z="1.1">110%</button>
-      <button type="button" data-z="1.2">120%</button><button type="button" data-z="1.3">130%</button><button type="button" data-z="1.4">140%</button><button type="button" data-z="1.5">150%</button>
-    </div>
-    <p class="set-l">音效</p>
-    <div class="snds">
-      <button type="button" data-s="beep">嗶嗶</button><button type="button" data-s="ding">叮咚</button><button type="button" data-s="tick">滴</button><button type="button" data-s="soft">輕快</button><button type="button" data-s="off">關閉</button>
-    </div>
-    <div class="sheet-f"><button id="btnSetClose" type="button">完成</button></div>
-  </div>
-</div>
 <main>
   <section class="panel">
     <h2>加入品項</h2>
@@ -168,76 +139,8 @@
     msgTimer = setTimeout(function () { m.className = ''; }, err ? 4000 : 2000);
   }
 
-  function load(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
-  function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
-
-  var BASE_W = window.screen && window.screen.width ? window.screen.width : 0;
-  var zoom = Number(load('sb.zoom', 1)) || 1;
-  if ([0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5].indexOf(zoom) < 0) zoom = 1;
-  function applyZoom() {
-    var vp = $('vp');
-    if (zoom === 1 || !BASE_W) vp.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no');
-    else vp.setAttribute('content', 'width=' + Math.round(BASE_W / zoom) + ', initial-scale=' + zoom + ', maximum-scale=' + zoom + ', user-scalable=no');
-    document.documentElement.style.zoom = touch ? '' : String(zoom);
-    Array.prototype.forEach.call(document.querySelectorAll('.zooms button'), function (b) {
-      b.classList.toggle('on', Number(b.getAttribute('data-z')) === zoom);
-    });
-  }
-
-  var audio = null;
-  function unlockAudio() { try { if (!audio) { var AC = window.AudioContext || window.webkitAudioContext; if (AC) audio = new AC(); } if (audio && audio.state === 'suspended') audio.resume(); } catch (e) {} }
-  function tone(f, ms, at) {
-    if (!audio) return;
-    try {
-      var o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + (at || 0);
-      o.frequency.value = f; g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + ms / 1000);
-      o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + ms / 1000);
-    } catch (e) {}
-  }
-  function sweep(type, f1, f2, ms, vol) {
-    if (!audio) return;
-    try {
-      var o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime, s = ms / 1000;
-      o.type = type; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + s * 0.7);
-      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + s);
-      o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + s);
-    } catch (e) {}
-  }
-  var snd = load('sb.snd', 'beep');
-  if (['beep', 'ding', 'tick', 'soft', 'off'].indexOf(snd) < 0) snd = 'beep';
-  function beepOk() {
-    if (snd === 'off') return;
-    if (snd === 'soft') { sweep('sine', 660, 1480, 300, 0.2); return; }
-    if (snd === 'ding') { tone(1046, 120); tone(784, 200, 0.13); return; }
-    if (snd === 'tick') { tone(1500, 45); return; }
-    tone(880, 70); tone(1320, 90, 0.08);
-  }
-  function beepErr() {
-    if (snd === 'off') return;
-    if (snd === 'soft') { sweep('triangle', 320, 140, 220, 0.25); return; }
-    tone(220, 220); tone(220, 260, 0.28);
-  }
-  function renderSnd() {
-    Array.prototype.forEach.call(document.querySelectorAll('.snds button'), function (b) {
-      b.classList.toggle('on', b.getAttribute('data-s') === snd);
-    });
-  }
-  ['touchstart', 'mousedown', 'keydown'].forEach(function (ev) { document.addEventListener(ev, unlockAudio, true); });
-
-  applyZoom();
-  renderSnd();
-  $('btnSet').addEventListener('click', function () { applyZoom(); renderSnd(); $('setModal').classList.add('show'); });
-  $('btnSetClose').addEventListener('click', function () { $('setModal').classList.remove('show'); refocus(); });
-  $('setModal').addEventListener('click', function (e) { if (e.target === this) { this.classList.remove('show'); refocus(); } });
-  document.querySelector('.zooms').addEventListener('click', function (e) {
-    var b = e.target.closest('button[data-z]'); if (!b) return;
-    zoom = Number(b.getAttribute('data-z')); save('sb.zoom', zoom); applyZoom();
-  });
-  document.querySelector('.snds').addEventListener('click', function (e) {
-    var b = e.target.closest('button[data-s]'); if (!b) return;
-    snd = b.getAttribute('data-s'); save('sb.snd', snd); renderSnd();
-    unlockAudio(); beepOk();
-  });
+  function beepOk() { if (window.INVSET) INVSET.beepOk(); }
+  function beepErr() { if (window.INVSET) INVSET.beepErr(); }
 
   function loadList() {
     try { var v = JSON.parse(localStorage.getItem(LIST_KEY) || '[]'); list = Array.isArray(v) ? v : []; } catch (e) { list = []; }
