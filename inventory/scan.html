@@ -8,7 +8,7 @@
 <script src="api.js"></script>
 <script src="https://unpkg.com/@zxing/library@0.20.0"></script>
 <script src="https://cdn.jsdelivr.net/npm/zxing-wasm@2.2.4/dist/iife/reader/index.js"></script>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;600;700&family=Noto+Serif+TC:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
   :root { --brand:#1B305C; --brand-dark:#111E3D; --tint:#F3F7FA; --ink:#1E293B; --muted:#64748B; --line:#E2E8F0; --bg:#F8FAFC; --warn:#BE123C; --warn-bg:#FFF1F2; --ok:#047857; }
   * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
@@ -94,28 +94,32 @@
   #btnOk { min-height:92px; background:var(--brand); border-color:var(--brand); color:#fff; font-size:30px; font-weight:700; }
   #btnOk:active { background:var(--brand-dark); }
 
-  .screen { position:fixed; inset:0; z-index:30; background:var(--bg); display:none; overflow:auto; padding:32px 24px; }
+  .screen { position:fixed; inset:0; z-index:30; background:var(--bg); display:none; overflow:auto; padding:24px; }
   .screen.show { display:block; }
-  .store-box { max-width:780px; margin:0 auto; text-align:center; }
-  .store-box h2 { font-size:32px; color:var(--brand); margin-bottom:8px; }
-  .store-box p { font-size:19px; color:var(--muted); margin-bottom:24px; }
-  #storeGrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px; }
-  #storeGrid button { min-height:100px; font-size:34px; font-weight:700; color:var(--brand); }
-  #storeGrid button.cur { border:3px solid var(--brand); background:var(--tint); }
-  .staff-h { margin:28px 0 12px; font-size:24px; color:var(--brand); }
-  #staffGrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:10px; }
-  #staffGrid button { min-height:76px; padding:6px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; }
-  #staffGrid button b { font-size:24px; letter-spacing:.06em; color:var(--brand); }
+  .store-box { max-width:780px; margin:0 auto; }
+  .s-head { position:relative; text-align:center; background:rgba(255,255,255,.9); border:1px solid rgba(226,232,240,.8); border-radius:16px; box-shadow:0 1px 2px rgba(15,23,42,.05); padding:16px 24px; margin-bottom:24px; }
+  .s-head h2 { font-family:"Noto Serif TC",serif; font-size:24px; font-weight:900; line-height:1.3; letter-spacing:.1em; color:var(--brand); }
+  .s-head .en { margin-top:2px; font-size:11px; font-weight:500; letter-spacing:.2em; text-transform:uppercase; color:#94A3B8; }
+  .s-card { background:#fff; border:1px solid var(--line); border-radius:16px; box-shadow:0 1px 2px rgba(15,23,42,.05); padding:24px; }
+  .s-lbl { display:block; margin-bottom:10px; font-size:17px; font-weight:700; color:#334155; }
+  .s-tip { margin-top:18px; font-size:15px; color:var(--muted); }
+  #storeGrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
+  #storeGrid button { min-height:84px; font-size:30px; font-weight:700; color:var(--brand); border-radius:12px; }
+  #storeGrid button.cur { border-color:var(--brand); background:var(--tint); box-shadow:inset 4px 0 0 var(--brand); }
+  .staff-h { margin:26px 0 10px; font-size:17px; font-weight:700; color:#334155; }
+  #staffGrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:10px; }
+  #staffGrid button { min-height:68px; padding:6px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; border-color:#CBD5E1; border-radius:10px; }
+  #staffGrid button b { font-size:22px; letter-spacing:.06em; color:var(--ink); }
   #staffGrid button span { font-size:15px; color:var(--muted); }
   #staffGrid button.on { background:var(--brand); border-color:var(--brand); }
   #staffGrid button.on b, #staffGrid button.on span { color:#fff; }
   #staffGrid .staff-note { grid-column:1 / -1; padding:14px; font-size:18px; color:var(--muted); }
   #staffGrid .staff-note.err { color:var(--warn); font-weight:700; }
-  #btnStart { display:block; width:100%; margin-top:16px; min-height:72px; font-size:26px; font-weight:700; background:var(--brand); border-color:var(--brand); color:#fff; }
+  #btnStart { display:block; width:100%; margin-top:20px; min-height:68px; font-size:24px; font-weight:700; background:var(--brand); border-color:var(--brand); color:#fff; border-radius:12px; box-shadow:0 4px 6px rgba(27,48,92,.1); }
   #btnStart:disabled { opacity:.4; cursor:not-allowed; }
   #btnStore small { display:block; font-size:14px; font-weight:500; opacity:.85; max-width:40vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .link-btn { margin-top:26px; padding:14px 22px; font-size:18px; color:var(--muted); }
-  #loadNote { margin-top:18px; font-size:18px; color:var(--muted); min-height:1.4em; }
+  .link-btn { display:block; margin:20px auto 0; padding:12px 20px; font-size:15px; font-weight:600; color:var(--muted); border-radius:12px; }
+  #loadNote { margin-top:14px; text-align:center; font-size:15px; color:var(--muted); min-height:1.4em; }
   #loadNote.err { color:var(--warn); font-weight:700; }
 
   #modal, #lotModal { position:fixed; inset:0; z-index:40; background:rgba(15,23,42,.5); display:none; align-items:flex-start; justify-content:center; padding:4vh 16px; }
@@ -141,7 +145,7 @@
   .home { display:flex; align-items:center; gap:2px; min-height:48px; padding:6px 8px 6px 0; color:rgba(255,255,255,.85); font-size:18px; font-weight:600; text-decoration:none; }
   .home svg, .home-link svg { width:22px; height:22px; stroke-width:2; }
   .home[hidden] { display:none; }
-  .home-link { display:inline-flex; align-items:center; gap:2px; min-height:44px; margin-bottom:12px; padding:6px 8px 6px 0; color:var(--muted); font-size:17px; font-weight:600; text-decoration:none; }
+  .home-link { position:absolute; left:20px; top:50%; transform:translateY(-50%); display:inline-flex; align-items:center; gap:2px; min-height:44px; padding:6px 8px 6px 0; color:var(--muted); font-size:16px; font-weight:700; text-decoration:none; }
   .home-link[hidden] { display:none; }
   .home-link:active { color:var(--brand); }
   .home:active { color:#fff; }
@@ -226,13 +230,18 @@
     #pad svg { width:28px; height:28px; }
     #btnOk { min-height:52px; font-size:20px; border-radius:10px; }
 
-    .screen { padding:18px 12px; }
-    .store-box h2 { font-size:22px; }
-    .store-box p { font-size:14px; margin-bottom:14px; }
+    .screen { padding:12px; }
+    .s-head { padding:14px 16px; margin-bottom:12px; }
+    .s-head h2 { font-size:21px; }
+    .home-link { left:12px; font-size:14px; min-height:36px; }
+    .home-link svg { width:18px; height:18px; }
+    .s-card { padding:16px; }
+    .s-lbl { font-size:15px; margin-bottom:8px; }
+    .s-tip { font-size:13px; margin-top:12px; }
     #storeGrid { grid-template-columns:repeat(auto-fit,minmax(100px,1fr)); gap:8px; }
     #storeGrid button { min-height:60px; font-size:22px; border-radius:10px; }
-    .link-btn { margin-top:16px; padding:10px 14px; font-size:14px; }
-    .staff-h { margin:18px 0 8px; font-size:18px; }
+    .link-btn { margin-top:14px; padding:10px 14px; font-size:14px; }
+    .staff-h { margin:18px 0 8px; font-size:15px; }
     #staffGrid { grid-template-columns:repeat(auto-fill,minmax(88px,1fr)); gap:6px; }
     #staffGrid button { min-height:56px; border-radius:10px; }
     #staffGrid button b { font-size:18px; }
@@ -330,15 +339,21 @@
 
 <div id="storeScreen" class="screen">
   <div class="store-box">
-    <a id="btnHome2" class="home-link" href="index.html" target="_top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>盤點</a>
-    <h2>選擇盤點地點</h2>
-    <p>選地點與盤點人員後按「開始盤點」。掃描槍請設定為鍵盤輸入模式。</p>
-    <div id="storeGrid"></div>
-    <div id="staffWrap" hidden>
-      <h3 class="staff-h">盤點人員（可複選）</h3>
-      <div id="staffGrid"></div>
-      <button id="btnStart" type="button" disabled>開始盤點</button>
+    <div class="s-head">
+      <a id="btnHome2" class="home-link" href="index.html" target="_top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>盤點</a>
+      <h2>批號盤點</h2>
+      <div class="en">Lot Inventory</div>
     </div>
+    <section class="s-card">
+      <div class="s-lbl">盤點地點</div>
+      <div id="storeGrid"></div>
+      <div id="staffWrap" hidden>
+        <h3 class="staff-h">盤點人員（可複選）</h3>
+        <div id="staffGrid"></div>
+        <button id="btnStart" type="button" disabled>開始盤點</button>
+      </div>
+      <p class="s-tip">選地點與盤點人員後按「開始盤點」。掃描槍請設定為鍵盤輸入模式。</p>
+    </section>
     <button id="btnNewRound" class="link-btn" type="button">開始新一輪（清空畫面清單，已上傳的紀錄不受影響）</button>
     <div id="loadNote"></div>
   </div>
