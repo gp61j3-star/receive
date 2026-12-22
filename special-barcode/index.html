@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta id="vp" name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>特價條碼</title>
 <script src="../inventory/api.js"></script>
 <script src="logic.js"></script>
@@ -15,7 +15,23 @@
   header { position:sticky; top:0; z-index:10; background:#fff; border-bottom:1px solid var(--line); padding:12px 16px; }
   .bar { max-width:760px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; gap:12px; }
   h1 { margin:0; font-size:18px; font-weight:700; }
+  .left, .right { display:flex; align-items:center; gap:10px; }
+  #back { display:flex; align-items:center; gap:2px; font-size:14px; color:var(--sub); text-decoration:none; padding:4px 6px 4px 0; }
+  #back svg, #btnSet svg { width:18px; height:18px; }
+  #btnSet { display:flex; align-items:center; gap:4px; padding:6px 10px; font-size:14px; }
   #status { font-size:13px; color:var(--sub); }
+  .modal { position:fixed; inset:0; z-index:60; background:rgba(20,24,30,.45); display:none; align-items:flex-start; justify-content:center; padding:4vh 10px; }
+  .modal.show { display:flex; }
+  .sheet { width:min(560px,100%); background:#fff; border-radius:8px; overflow:hidden; }
+  .sheet-h { padding:14px 16px 4px; }
+  .sheet-h h3 { margin:0; font-size:18px; }
+  .set-l { margin:12px 16px 0; font-size:14px; color:var(--sub); }
+  .zooms, .snds { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; padding:10px 16px 6px; }
+  .zooms button { min-height:50px; font-size:16px; font-weight:700; font-variant-numeric:tabular-nums; padding:0; }
+  .snds button { min-height:46px; font-size:15px; font-weight:700; padding:0; }
+  .zooms button.on, .snds button.on { background:var(--ink); border-color:var(--ink); color:#fff; }
+  .sheet-f { display:flex; justify-content:flex-end; padding:12px 16px; margin-top:10px; border-top:1px solid var(--line); }
+  .sheet-f button { padding:10px 22px; font-size:16px; font-weight:600; background:var(--ink); border-color:var(--ink); color:#fff; }
   main { max-width:760px; margin:0 auto; padding:16px; }
   .panel { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px; }
   .row { display:flex; gap:8px; }
@@ -59,16 +75,35 @@
   @media print {
     @page { size:A4; margin:12mm; }
     body { background:#fff; }
-    header, main, #cam { display:none !important; }
-    #printArea { display:grid; grid-template-columns:1fr 1fr; column-gap:15mm; row-gap:15mm; }
-    .pc { break-inside:avoid; text-align:center; padding:4mm 0; }
-    .pc .nm { font-size:10pt; margin-bottom:2mm; }
-    .pc svg { width:100%; height:auto; }
+    html { zoom:1 !important; }
+    header, main, #cam, .modal { display:none !important; }
+    #printArea { display:grid; grid-template-columns:repeat(3, 1fr); column-gap:15mm; row-gap:15mm; }
+    .pc { break-inside:avoid; text-align:center; padding:2mm 0; }
+    .pc .nm { font-size:8pt; margin-bottom:1mm; }
+    .pc svg { width:44mm; max-width:100%; height:auto; }
   }
 </style>
 </head>
 <body>
-<header><div class="bar"><h1>特價條碼</h1><span id="status">讀取清冊中…</span></div></header>
+<header><div class="bar">
+  <div class="left"><a id="back" href="../inventory/" target="_top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>盤點</a><h1>特價條碼</h1></div>
+  <div class="right"><span id="status">讀取清冊中…</span><button id="btnSet" type="button" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>設定</button></div>
+</div></header>
+<div id="setModal" class="modal">
+  <div class="sheet">
+    <div class="sheet-h"><h3>設定</h3></div>
+    <p class="set-l">畫面大小</p>
+    <div class="zooms">
+      <button type="button" data-z="0.7">70%</button><button type="button" data-z="0.8">80%</button><button type="button" data-z="0.9">90%</button><button type="button" data-z="1">100%</button><button type="button" data-z="1.1">110%</button>
+      <button type="button" data-z="1.2">120%</button><button type="button" data-z="1.3">130%</button><button type="button" data-z="1.4">140%</button><button type="button" data-z="1.5">150%</button>
+    </div>
+    <p class="set-l">音效</p>
+    <div class="snds">
+      <button type="button" data-s="beep">嗶嗶</button><button type="button" data-s="ding">叮咚</button><button type="button" data-s="tick">滴</button><button type="button" data-s="soft">輕快</button><button type="button" data-s="off">關閉</button>
+    </div>
+    <div class="sheet-f"><button id="btnSetClose" type="button">完成</button></div>
+  </div>
+</div>
 <main>
   <div class="panel">
     <div class="row">
@@ -111,6 +146,77 @@
     clearTimeout(msgTimer);
     msgTimer = setTimeout(function () { m.className = ''; }, err ? 4000 : 2000);
   }
+
+  function load(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
+  function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+
+  var BASE_W = window.screen && window.screen.width ? window.screen.width : 0;
+  var zoom = Number(load('sb.zoom', 1)) || 1;
+  if ([0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5].indexOf(zoom) < 0) zoom = 1;
+  function applyZoom() {
+    var vp = $('vp');
+    if (zoom === 1 || !BASE_W) vp.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no');
+    else vp.setAttribute('content', 'width=' + Math.round(BASE_W / zoom) + ', initial-scale=' + zoom + ', maximum-scale=' + zoom + ', user-scalable=no');
+    document.documentElement.style.zoom = touch ? '' : String(zoom);
+    Array.prototype.forEach.call(document.querySelectorAll('.zooms button'), function (b) {
+      b.classList.toggle('on', Number(b.getAttribute('data-z')) === zoom);
+    });
+  }
+
+  var audio = null;
+  function unlockAudio() { try { if (!audio) { var AC = window.AudioContext || window.webkitAudioContext; if (AC) audio = new AC(); } if (audio && audio.state === 'suspended') audio.resume(); } catch (e) {} }
+  function tone(f, ms, at) {
+    if (!audio) return;
+    try {
+      var o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + (at || 0);
+      o.frequency.value = f; g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + ms / 1000);
+      o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + ms / 1000);
+    } catch (e) {}
+  }
+  function sweep(type, f1, f2, ms, vol) {
+    if (!audio) return;
+    try {
+      var o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime, s = ms / 1000;
+      o.type = type; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + s * 0.7);
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + s);
+      o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + s);
+    } catch (e) {}
+  }
+  var snd = load('sb.snd', 'beep');
+  if (['beep', 'ding', 'tick', 'soft', 'off'].indexOf(snd) < 0) snd = 'beep';
+  function beepOk() {
+    if (snd === 'off') return;
+    if (snd === 'soft') { sweep('sine', 660, 1480, 300, 0.2); return; }
+    if (snd === 'ding') { tone(1046, 120); tone(784, 200, 0.13); return; }
+    if (snd === 'tick') { tone(1500, 45); return; }
+    tone(880, 70); tone(1320, 90, 0.08);
+  }
+  function beepErr() {
+    if (snd === 'off') return;
+    if (snd === 'soft') { sweep('triangle', 320, 140, 220, 0.25); return; }
+    tone(220, 220); tone(220, 260, 0.28);
+  }
+  function renderSnd() {
+    Array.prototype.forEach.call(document.querySelectorAll('.snds button'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-s') === snd);
+    });
+  }
+  ['touchstart', 'mousedown', 'keydown'].forEach(function (ev) { document.addEventListener(ev, unlockAudio, true); });
+
+  applyZoom();
+  renderSnd();
+  $('btnSet').addEventListener('click', function () { applyZoom(); renderSnd(); $('setModal').classList.add('show'); });
+  $('btnSetClose').addEventListener('click', function () { $('setModal').classList.remove('show'); refocus(); });
+  $('setModal').addEventListener('click', function (e) { if (e.target === this) { this.classList.remove('show'); refocus(); } });
+  document.querySelector('.zooms').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-z]'); if (!b) return;
+    zoom = Number(b.getAttribute('data-z')); save('sb.zoom', zoom); applyZoom();
+  });
+  document.querySelector('.snds').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-s]'); if (!b) return;
+    snd = b.getAttribute('data-s'); save('sb.snd', snd); renderSnd();
+    unlockAudio(); beepOk();
+  });
 
   function loadList() {
     try { var v = JSON.parse(localStorage.getItem(LIST_KEY) || '[]'); list = Array.isArray(v) ? v : []; } catch (e) { list = []; }
@@ -167,37 +273,53 @@
     r.className = arr.length ? 'show' : '';
   }
 
+  function pick(raw) {
+    if (!idx) { notReady(); return; }
+    var v = String(raw || '').trim();
+    if (!v) return;
+    var r = SB.resolve(idx, v);
+    var hits = r.ok ? [r.item] : (/^\d+$/.test(v) ? [] : SB.search(idx, v));
+    if (hits.length) { showResults(hits); say('請點選下方品項加入'); return; }
+    say(r.ok || /^\d+$/.test(v) || r.msg !== '清冊找不到這個條碼或代號' ? r.msg : '找不到含「' + v + '」的特價品', true);
+    beepErr();
+    $('q').select();
+  }
+
   function submit(raw) {
     if (!idx) { notReady(); return; }
     var v = String(raw || '').trim();
     if (!v) return;
     var r = SB.resolve(idx, v);
-    if (r.ok) { addItem(r.item); $('q').value = ''; hideResults(); return; }
+    if (r.ok) { addItem(r.item); beepOk(); $('q').value = ''; hideResults(); return; }
     if (!/^\d+$/.test(v)) {
       var hits = SB.search(idx, v);
-      if (hits.length === 1) { addItem(hits[0]); $('q').value = ''; hideResults(); return; }
+      if (hits.length === 1) { addItem(hits[0]); beepOk(); $('q').value = ''; hideResults(); return; }
       if (hits.length > 1) { showResults(hits); say('找到 ' + hits.length + ' 項，請點選要加入的品項'); $('q').select(); return; }
-      if (r.msg === '清冊找不到這個條碼或代號') { say('找不到含「' + v + '」的特價品', true); return; }
+      if (r.msg === '清冊找不到這個條碼或代號') { say('找不到含「' + v + '」的特價品', true); beepErr(); return; }
     }
     say(r.msg, true);
+    beepErr();
     $('q').select();
   }
 
-  var typeTimer = null;
+  var typeTimer = null, firstAt = 0;
+  function scanned(v) { return v.length >= 4 && firstAt && Date.now() - firstAt < v.length * 50; }
   $('q').addEventListener('input', function () {
     clearTimeout(typeTimer);
+    if (this.value.length <= 1) firstAt = Date.now();
     var v = this.value.trim();
     if (!v || /^\d+$/.test(v) || !idx) { hideResults(); return; }
     typeTimer = setTimeout(function () { showResults(SB.search(idx, v)); }, 200);
   });
   $('q').addEventListener('keydown', function (e) {
     if (e.isComposing || e.keyCode === 229) return;
-    if (e.key === 'Enter' || (e.key === 'Tab' && this.value.trim())) { e.preventDefault(); clearTimeout(typeTimer); submit(this.value); }
+    if (e.key === 'Enter' || (e.key === 'Tab' && this.value.trim())) { e.preventDefault(); clearTimeout(typeTimer); var v = this.value.trim(); if (scanned(v)) submit(v); else pick(v); firstAt = 0; }
   });
   $('btnGo').addEventListener('click', function () { submit($('q').value); refocus(); });
   $('results').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-r]'); if (!b) return;
     addItem(this._items[Number(b.getAttribute('data-r'))]);
+    beepOk();
     $('q').value = ''; hideResults(); refocus();
   });
 
@@ -258,7 +380,8 @@
   });
 
   var camOpen = false, camGen = 0, camTimer = null, camLast = '', camLastAt = 0;
-  var ZXOPT = { formats: ['EAN13', 'EAN8', 'UPCA', 'Code128'], tryHarder: true, tryRotate: true, tryInvert: false, tryDownscale: true, maxNumberOfSymbols: 1 };
+  var ZXOPT = { formats: ['EAN-13', 'EAN-8', 'UPC-A', 'UPC-E', 'Code128'], tryHarder: true, tryRotate: true, tryInvert: false, tryDownscale: true, maxNumberOfSymbols: 1 };
+  var camErrShown = false;
   function stopCam() {
     camGen++; clearTimeout(camTimer);
     var v = $('camVideo');
@@ -272,7 +395,8 @@
   }
   function openCam() {
     if (!window.ZXingWASM || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { say('相機掃描元件載入失敗，請重新整理', true); return; }
-    camOpen = true; camLast = '';
+    camOpen = true; camLast = ''; camErrShown = false;
+    $('camHint').textContent = '對準瓶身條碼，掃到會自動加入';
     $('cam').classList.add('show');
     stopCam();
     var gen = camGen;
@@ -296,7 +420,10 @@
         var t = r && r.length && r[0].text ? String(r[0].text).trim() : '';
         if (t) onCam(t);
         camTimer = setTimeout(loop, 120);
-      }).catch(function () { if (camOpen && gen === camGen) camTimer = setTimeout(loop, 300); });
+      }).catch(function (err) {
+        if (!camErrShown) { camErrShown = true; $('camHint').textContent = '辨識元件錯誤：' + (err && err.message ? err.message : err); }
+        if (camOpen && gen === camGen) camTimer = setTimeout(loop, 300);
+      });
     }
   }
   function onCam(t) {
@@ -305,8 +432,8 @@
     camLast = t; camLastAt = now;
     if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) {}
     var r = idx ? SB.resolve(idx, t) : { ok: false, msg: loadErr ? '清冊讀取失敗：' + loadErr : '清冊還在讀取，請稍候' };
-    if (r.ok) { addItem(r.item); $('camHint').textContent = '已加入：' + r.item.name + '（' + r.item.code + '）'; }
-    else { say(r.msg, true); $('camHint').textContent = r.msg; }
+    if (r.ok) { addItem(r.item); beepOk(); $('camHint').textContent = '已加入：' + r.item.name + '（' + r.item.code + '）'; }
+    else { say(r.msg, true); beepErr(); $('camHint').textContent = r.msg; }
   }
   function closeCam() { camOpen = false; stopCam(); $('cam').classList.remove('show'); refocus(); }
   $('btnCam').addEventListener('click', openCam);
