@@ -56,8 +56,8 @@
 
   .tools { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; padding:0 10px; }
   .tools button { min-height:48px; font-size:16px; font-weight:600; color:var(--accent); line-height:1.2; }
-  .tools #btnCam { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:700; }
-  .tools #btnCam:active { background:var(--accent-dark); }
+  .tools #btnCam { background:var(--soft); border:2px solid var(--accent); color:var(--accent); font-weight:700; }
+  .tools #btnCam:active { background:#dde6ee; }
   .tools button small { display:block; margin-top:1px; font-size:11px; font-weight:400; color:var(--mute); }
   .tools button .ico { width:16px; height:16px; margin-right:4px; vertical-align:-3px; }
   .tools .modes { grid-column:1 / -1; display:grid; grid-template-columns:1fr 1fr; gap:6px; }
@@ -358,19 +358,8 @@
   function load(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
   function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function codeOf(s) { return String(s == null ? '' : s).replace(/\s+/g, '').toUpperCase(); }
-  var KEY_API = 'recv.api.v1';
-  (function () {
-    var h = location.hash.replace(/^#/, ''), p = {};
-    if (!h) return;
-    h.split('&').forEach(function (s) {
-      var i = s.indexOf('=');
-      if (i > 0) { try { p[s.slice(0, i)] = decodeURIComponent(s.slice(i + 1)); } catch (e) {} }
-    });
-    if (p.api && p.k) save(KEY_API, { u: p.api, k: p.k });
-    if (p.api || p.k) history.replaceState(null, '', location.pathname + location.search);
-  })();
-  var API_CFG = load(KEY_API, null) || {};
-  var API_URL = API_CFG.u || '', API_KEY = API_CFG.k || '';
+  var API_URL = 'https://script.google.com/macros/s/AKfycbyJlbr-CrC92V_QIu7k6LkF62Y1cAG1UT9cPl9wfAdk560AvLQcXQPtnxzS5vmPtC8a0Q/exec';
+  var API_KEY = 'xwWIMabdbjw3S55gWnB269-M';
   var hasApi = !!(API_URL && API_KEY);
   function api(action) {
     var args = Array.prototype.slice.call(arguments, 1);
@@ -1366,7 +1355,7 @@
   function init() {
     var cached = load(KEY_PRODUCTS, null);
     if (cached) setProducts(cached);
-    if (!hasApi) { $('setup').classList.remove('hidden'); note('這台裝置還沒設定連線，請用管理者給的設定連結開啟一次', true); return; }
+    if (!hasApi) { $('setup').classList.remove('hidden'); note('網頁還沒設定後端網址（API_URL）', true); return; }
     note('載入中…');
     api('init').then(function (res) {
       if (!res || !res.ok) { note('讀不到商品資料，請重新整理', true); return; }
