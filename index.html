@@ -56,6 +56,8 @@
 
   .tools { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; padding:0 10px; }
   .tools button { min-height:48px; font-size:16px; font-weight:600; color:var(--accent); line-height:1.2; }
+  .tools #btnCam { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:700; }
+  .tools #btnCam:active { background:var(--accent-dark); }
   .tools button small { display:block; margin-top:1px; font-size:11px; font-weight:400; color:var(--mute); }
   .tools button .ico { width:16px; height:16px; margin-right:4px; vertical-align:-3px; }
   .tools .modes { grid-column:1 / -1; display:grid; grid-template-columns:1fr 1fr; gap:6px; }
@@ -128,6 +130,7 @@
   .pick .n { font-size:17px; font-weight:600; }
   .pick .s { font-size:13px; color:var(--mute); }
   #editQty { font-size:56px; font-weight:700; text-align:center; color:var(--accent); font-variant-numeric:tabular-nums; padding:6px 0; }
+  #editQty.fresh { color:var(--mute); }
   #editBoxes { display:flex; gap:6px; padding:0 16px 8px; }
   #editBoxes:empty { display:none; }
   #editBoxes button { flex:1; min-height:50px; padding:4px; background:var(--soft); border-color:var(--accent); color:var(--accent); font-size:18px; font-weight:700; line-height:1.15; }
@@ -142,6 +145,10 @@
   #cam.show { display:flex; }
   .cam-view { position:relative; flex:0 0 44vh; min-height:0; overflow:hidden; display:flex; align-items:center; justify-content:center; }
   #camList { flex:1; min-height:0; overflow:auto; -webkit-overflow-scrolling:touch; background:#fff; }
+  #camHint { padding:6px 12px; font-size:13px; color:var(--mid); background:var(--soft); border-bottom:1px solid var(--line); }
+  #camList .row { -webkit-touch-callout:none; transition:background .15s; }
+  #camList .row.hold { background:var(--soft); box-shadow:inset 4px 0 0 var(--accent); }
+  #camList .row.tapped { background:#f3efe4; }
   #camVideo { width:100%; height:100%; object-fit:cover; }
   .cam-frame { position:absolute; width:min(84vw,640px); height:min(20vh,200px); border:3px solid #fff; border-radius:12px; box-shadow:0 0 0 2000px rgba(17,26,36,.35); pointer-events:none; transition:border-color .15s, box-shadow .15s; }
   .cam-frame.ok  { border-width:6px; border-color:#3ecf7f; box-shadow:0 0 0 2000px rgba(47,107,74,.45); }
@@ -334,6 +341,7 @@
     <button id="btnCamFlip" type="button" class="hidden">切換鏡頭</button>
     <button id="btnCamClose" type="button">完成</button>
   </div>
+  <div id="camHint">長按品項可改數量</div>
   <div id="camList"></div>
 </div>
 
@@ -350,9 +358,20 @@
   function load(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
   function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function codeOf(s) { return String(s == null ? '' : s).replace(/\s+/g, '').toUpperCase(); }
-  var API_URL = 'https://script.google.com/macros/s/AKfycbyJlbr-CrC92V_QIu7k6LkF62Y1cAG1UT9cPl9wfAdk560AvLQcXQPtnxzS5vmPtC8a0Q/exec';
-  var API_KEY = 'xwWIMabdbjw3S55gWnB269-M';
-  var hasApi = !!API_URL;
+  var KEY_API = 'recv.api.v1';
+  (function () {
+    var h = location.hash.replace(/^#/, ''), p = {};
+    if (!h) return;
+    h.split('&').forEach(function (s) {
+      var i = s.indexOf('=');
+      if (i > 0) { try { p[s.slice(0, i)] = decodeURIComponent(s.slice(i + 1)); } catch (e) {} }
+    });
+    if (p.api && p.k) save(KEY_API, { u: p.api, k: p.k });
+    if (p.api || p.k) history.replaceState(null, '', location.pathname + location.search);
+  })();
+  var API_CFG = load(KEY_API, null) || {};
+  var API_URL = API_CFG.u || '', API_KEY = API_CFG.k || '';
+  var hasApi = !!(API_URL && API_KEY);
   function api(action) {
     var args = Array.prototype.slice.call(arguments, 1);
     return fetch(API_URL, {
@@ -902,13 +921,14 @@
     same: '目前顯示：相符品項（再點一次回全部）',
     diff: '目前顯示：差異品項（再點一次回全部）'
   };
-  var editCode = '', editVal = '', editAdd = false;
+  var editCode = '', editVal = '', editAdd = false, editFresh = false;
+  function showQty() { $('editQty').textContent = editVal || '0'; $('editQty').className = editFresh ? 'fresh' : ''; }
   function openEdit(code) {
-    editCode = code; editVal = String(counts()[code] || 0); editAdd = false;
+    editCode = code; editVal = String(counts()[code] || 0); editAdd = false; editFresh = true;
     var i = itemOf(code);
     $('editName').textContent = nameOf(code);
     $('editMeta').textContent = code + '・' + (isOut() ? '調撥數量（改成 0 就移除）' : i ? '應收 ' + i.expect : '不在這張調撥單');
-    $('editQty').textContent = editVal;
+    showQty();
     renderEditBoxes(code);
     $('btnEditDel').classList.toggle('hidden', !isOut());
     $('btnEditSave').textContent = '改成這個數量';
@@ -922,15 +942,15 @@
   $('editBoxes').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-box]');
     if (!b) return;
-    editVal = b.getAttribute('data-box');
-    $('editQty').textContent = editVal;
+    editVal = b.getAttribute('data-box'); editFresh = true;
+    showQty();
   });
   function openQty(code) {
-    editCode = code; editVal = ''; editAdd = true;
+    editCode = code; editVal = ''; editAdd = true; editFresh = false;
     var i = itemOf(code), got = counts()[code] || 0;
     $('editName').textContent = nameOf(code);
     $('editMeta').textContent = code + '・' + (isOut() ? '已掃 ' + got : (i ? '應收 ' + i.expect : '不在這張調撥單') + '・已收 ' + got);
-    $('editQty').textContent = '0';
+    showQty();
     renderEditBoxes(code);
     $('btnEditDel').classList.add('hidden');
     $('btnEditSave').textContent = '加入這個數量';
@@ -939,11 +959,11 @@
   }
   function editKey(e) {
     if (/^\d$/.test(e.key)) { e.preventDefault(); editDigit(e.key); }
-    else if (e.key === 'Backspace') { e.preventDefault(); editVal = editVal.slice(0, -1); $('editQty').textContent = editVal || '0'; }
+    else if (e.key === 'Backspace') { e.preventDefault(); editFresh = false; editVal = editVal.slice(0, -1); showQty(); }
     else if (e.key === 'Enter') { e.preventDefault(); saveEdit(); }
     else if (e.key === 'Escape') closeModals();
   }
-  function editDigit(d) { if (editVal === '0') editVal = ''; if (editVal.length < 4) editVal += d; $('editQty').textContent = editVal; }
+  function editDigit(d) { if (editFresh || editVal === '0') editVal = ''; editFresh = false; if (editVal.length < 4) editVal += d; showQty(); }
   function saveEdit() {
     var n = parseInt(editVal || '0', 10);
     if (isOut()) {
@@ -973,8 +993,8 @@
   $('pad').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
     if (b.getAttribute('data-d') != null) editDigit(b.getAttribute('data-d'));
-    else if (b.getAttribute('data-fn') === 'back') { editVal = editVal.slice(0, -1); $('editQty').textContent = editVal || '0'; }
-    else { editVal = ''; $('editQty').textContent = '0'; }
+    else if (b.getAttribute('data-fn') === 'back') { editFresh = false; editVal = editVal.slice(0, -1); showQty(); }
+    else { editFresh = false; editVal = ''; showQty(); }
   });
   $('btnEditSave').addEventListener('click', saveEdit);
   $('btnEditDel').addEventListener('click', function () {
@@ -984,7 +1004,6 @@
   });
   $('btnEditCancel').addEventListener('click', closeModals);
   $('list').addEventListener('click', function (e) { var b = e.target.closest('button[data-code]'); if (b) openEdit(b.getAttribute('data-code')); });
-  $('camList').addEventListener('click', function (e) { var b = e.target.closest('button[data-code]'); if (b) openEdit(b.getAttribute('data-code')); });
 
   function pickRows(list) {
     return list.slice(0, 60).map(function (p) {
@@ -1234,6 +1253,28 @@
   }
   function closeCam() { camOpen = false; stopCam(); $('cam').classList.remove('show'); window.focus(); }
   $('btnCam').addEventListener('click', openCam);
+  var holdTimer = null, holdRow = null, holdX = 0, holdY = 0, holdDone = false;
+  function holdEnd() { clearTimeout(holdTimer); if (holdRow) holdRow.classList.remove('hold'); holdRow = null; }
+  $('camList').addEventListener('pointerdown', function (e) {
+    var b = e.target.closest('button[data-code]'); if (!b) return;
+    holdEnd(); holdDone = false; holdRow = b; holdX = e.clientX; holdY = e.clientY;
+    b.classList.add('hold');
+    var code = b.getAttribute('data-code');
+    holdTimer = setTimeout(function () { holdDone = true; holdEnd(); openEdit(code); }, 500);
+  });
+  $('camList').addEventListener('pointermove', function (e) {
+    if (holdRow && (Math.abs(e.clientX - holdX) > 10 || Math.abs(e.clientY - holdY) > 10)) holdEnd();
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { $('camList').addEventListener(n, holdEnd); });
+  $('camList').addEventListener('scroll', holdEnd);
+  $('camList').addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  $('camList').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-code]'); if (!b) return;
+    if (holdDone) { holdDone = false; return; }
+    say('要改數量請按住品項不放'); camBar();
+    b.classList.add('tapped');
+    setTimeout(function () { b.classList.remove('tapped'); }, 600);
+  });
   $('btnCamClose').addEventListener('click', closeCam);
   $('camLast').addEventListener('click', function () { if (lastCode && ready()) openEdit(lastCode); });
   $('btnCamFlip').addEventListener('click', function () { if (camDevices.length < 2) return; camIdx = (camIdx + 1) % camDevices.length; startCam(); });
@@ -1325,7 +1366,7 @@
   function init() {
     var cached = load(KEY_PRODUCTS, null);
     if (cached) setProducts(cached);
-    if (!hasApi) { $('setup').classList.remove('hidden'); note('網頁還沒設定後端網址（API_URL）', true); return; }
+    if (!hasApi) { $('setup').classList.remove('hidden'); note('這台裝置還沒設定連線，請用管理者給的設定連結開啟一次', true); return; }
     note('載入中…');
     api('init').then(function (res) {
       if (!res || !res.ok) { note('讀不到商品資料，請重新整理', true); return; }
