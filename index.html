@@ -736,7 +736,7 @@
   function pickedStaff() { return load('recv.staff.' + S.store, []); }
   function showSetup() {
     if (isOut()) { OUT.on = false; persistOut(); lastCode = ''; }
-    if (!S.ops.length && S.store) { S.store = ''; persist(); }
+    if (!S.ops.length) { S.store = ''; S.batch = null; S.items = []; S.got = {}; S.done = false; S.closing = false; lastCode = ''; persist(); }
     $('setup').classList.remove('hidden');
     renderStores(); renderStaff(); renderBatches();
     note(S.ops.length ? '還有 ' + S.ops.length + ' 筆待上傳，上傳完才能換門市或調撥單' : '');
