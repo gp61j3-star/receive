@@ -43,6 +43,7 @@
   #card .info { flex:1; min-width:0; }
   #card .nm { font-size:20px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #card .cd { font-size:14px; color:var(--mid); }
+  #card .nt { font-size:13px; color:var(--mute); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #card .cnt { text-align:center; min-width:96px; }
   #card .cnt b { display:block; font-size:40px; line-height:1.05; font-variant-numeric:tabular-nums; color:var(--accent); }
   #card .cnt span { font-size:13px; color:var(--mid); }
@@ -74,6 +75,7 @@
   .row.last { background:var(--soft); }
   .row .n { font-size:16px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .row .s { font-size:12px; color:var(--mute); }
+  .row .nt { font-size:13px; color:var(--mute); white-space:normal; word-break:break-all; }
   .row .q { font-size:20px; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
   .row .q small { font-size:13px; font-weight:400; color:var(--mute); }
   .row .r { width:52px; text-align:center; font-size:13px; font-weight:700; }
@@ -445,7 +447,7 @@
   }
   function rowsAll() {
     var c = counts(), seen = {}, out = [];
-    S.items.forEach(function (i) { seen[i.code] = 1; out.push({ code: i.code, name: i.name, expect: i.expect, got: c[i.code] || 0 }); });
+    S.items.forEach(function (i) { seen[i.code] = 1; out.push({ code: i.code, name: i.name, note: i.note || '', expect: i.expect, got: c[i.code] || 0 }); });
     Object.keys(c).forEach(function (k) { if (!seen[k] && c[k] > 0) out.push({ code: k, name: nameOf(k), expect: 0, got: c[k] }); });
     return out;
   }
@@ -522,7 +524,7 @@
     if (!lastCode) { card.className = ''; card.innerHTML = waitHtml('請掃描商品條碼', mode === 'each' ? '掃到後輸入數量・點清單可改數量' : '每掃一次 +1・點清單可改數量'); return; }
     var i = itemOf(lastCode), exp = i ? i.expect : 0, got = counts()[lastCode] || 0, r = resultOf(exp, got);
     card.className = r.key === 'same' ? 'ok' : (r.key === 'over' || r.key === 'extra') ? 'err' : '';
-    card.innerHTML = '<div class="info"><div class="nm">' + esc(nameOf(lastCode)) + '</div><div class="cd mono">' + esc(lastCode) + '・' + esc(r.text) + '</div></div>' +
+    card.innerHTML = '<div class="info"><div class="nm">' + esc(nameOf(lastCode)) + '</div><div class="cd mono">' + esc(lastCode) + '・' + esc(r.text) + '</div>' + (i && i.note ? '<div class="nt">' + esc(i.note) + '</div>' : '') + '</div>' +
       '<div class="cnt"><b>' + got + '</b><span>' + (exp ? '應收 ' + exp : '不在清單') + '</span></div>';
   }
 
@@ -554,7 +556,7 @@
     var html = list.length ? list.map(function (r) {
       var res = resultOf(r.expect, r.got), cls = res.key === 'short' && r.got > 0 ? 'lack' : res.key;
       return '<button class="row' + (r.code === lastCode ? ' last' : '') + '" type="button" data-code="' + esc(r.code) + '">' +
-        '<div><div class="n">' + esc(r.name || r.code) + '</div><div class="s mono">' + esc(r.code) + '</div></div>' +
+        '<div><div class="n">' + esc(r.name || r.code) + '</div><div class="s mono">' + esc(r.code) + '</div>' + (r.note ? '<div class="nt">' + esc(r.note) + '</div>' : '') + '</div>' +
         '<div class="q">' + r.got + ' <small>/ ' + r.expect + '</small></div><div class="r r-' + cls + '">' + res.text + '</div></button>';
     }).join('') : '<div class="empty">' + (S.items.length ? '這個分類沒有品項' : '這張調撥單沒有品項') + '</div>';
     $('list').innerHTML = html;
