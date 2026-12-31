@@ -1359,8 +1359,12 @@
     if (cached) setProducts(cached);
     if (!hasApi) { $('setup').classList.remove('hidden'); note('網頁還沒設定後端網址（API_URL）', true); return; }
     note('載入中…');
+    if (isOut() || S.batch) {
+      $('setup').classList.add('hidden'); render();
+      say(isOut() ? '讀取中…' : '讀取 ' + S.batch.no + ' 最新內容…');
+    }
     api('init').then(function (res) {
-      if (!res || !res.ok) { note('讀不到商品資料，請重新整理', true); return; }
+      if (!res || !res.ok) { $('setup').classList.remove('hidden'); note('讀不到商品資料，請重新整理', true); return; }
       stores = res.stores; setProducts(res.products); save(KEY_PRODUCTS, res.products);
       note('');
       if (isOut()) { $('setup').classList.add('hidden'); say('調撥出庫：草稿 ' + OUT.lines.length + ' 品'); render(); }
@@ -1370,7 +1374,7 @@
       var why = (err && err.message) || String(err || '');
       if (cached && isOut()) { $('setup').classList.add('hidden'); render(); say('目前連不上系統，可以先掃，送出時要有網路（' + why + '）', true); }
       else if (cached && S.batch) { $('setup').classList.add('hidden'); render(); say('目前連不上系統，紀錄存在本機，連線後補傳（' + why + '）', true); }
-      else note('載入失敗：' + why, true);
+      else { $('setup').classList.remove('hidden'); note('載入失敗：' + why, true); }
     });
   }
   init();
